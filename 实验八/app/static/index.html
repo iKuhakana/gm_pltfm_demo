@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电竞服务订单管理系统</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">电竞服务订单管理系统 <span class="badge" id="roleBadge">游客（未登录）</span></div>
+  <div class="role-bar">
+    <button id="btnLoginModal" class="primary">登录 / 注册</button>
+    <button id="btnLogout" class="hidden">退出登录</button>
+  </div>
+</header>
+
+<div class="container">
+  <div id="toast" class="toast"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="viewRoot"></div>
+</div>
+
+<dialog id="modal">
+  <h3 id="modalTitle">操作</h3>
+  <div id="modalErr" class="err-box hidden"></div>
+  <div id="modalBody"></div>
+  <div class="actions" style="justify-content:flex-end;margin-top:14px;">
+    <button id="modalCancel" type="button">取消</button>
+    <button id="modalSubmit" type="button" class="primary">提交</button>
+  </div>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>

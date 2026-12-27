@@ -1,0 +1,12 @@
+用例编号	测试层级	对应需求/规则	测试模块	前置条件	输入与操作步骤	预期结果	实测结果	是否执行
+TC-U01	单元测试	M01 / N02	AccountService	空库初始化完成	1. 使用正确/错误密码调用 login；2. 顾客调用 dispatchOrder	正确密码返回 user_id；错误密码抛 UNAUTHORIZED；越权派单抛 FORBIDDEN	通过（抛对应 BizError）	是
+TC-U02	单元测试	M02 / R2	CatalogService	ORD-1001 已存在（单价 3900 分，总额 7800 分）	店长将 service_id=1 单价改为 5000 分后读取 ORD-1001	旧单 unit_price_cent_snap 仍为 3900，总额仍为 7800	通过	是
+TC-U03	单元测试	M02 / R1	CatalogService / OrderService	ORD-1002 处于待报价	1. 待报价直接派单；2. 店长报价 20000 分后在待顾客确认状态派单	两次派单均抛 INVALID_STATE 并阻断	通过	是
+TC-U04	单元测试	M03 / R3	AccountService / OrderService	ORD-1001(20:00) 待派单，小林无目标代练范围	1. 将 ORD-1002 派给小林；2. 同档期派单冲突拦截；3. 小林拒单后改派小周	范围外与同档期均抛 CONFLICT；拒单释放时段并保留轮次	通过	是
+TC-U05	单元测试	M04 / R4	FulfillmentService	ORD-1001 进行中且 completed_qty=1	1. 顾客申请追加 1 小时；2. 小林确认追加	仅单方确认时总额与 agreed_qty 不变；双方确认后总额 11700、agreed_qty=3、completed_qty 仍为 1	通过	是
+TC-U06	单元测试	M05	AftersaleService	ORD-1001 进行中	1. 接单人提交结果；2. 待确认时评价；3. 确认完成后评价 2 次	提交仅进入待确认；未完成不能评价；完成后第二次评价抛 CONFLICT	通过	是
+TC-IT01	集成测试	M01-M05 / N02 / N04	WebBoundary + 全链路	启动真实 WSGI HTTP 服务	游客越权→顾客乙越权→派小林→拒单→改派小周→追加生效→提交→异议退回补做→确认与评价，测查询耗时	状态码 401/403 拦截有效；终态已完成，总额 11700 分，2 轮指派保留；/api/state < 500ms	通过	是
+TC-IT02	集成测试	M04 / M05 / N03 / R5	WebBoundary + SQLiteStore	启动真实 WSGI HTTP 服务	定制代练下单→报价→接受→派小周→完成第1项→换人交接退回待派单→关闭重启服务后再查询	重启后已完成任务项 is_done=1、整单报价 24000 分及交接记录完整保留	通过	是
+TC-CT01	确认测试	N01 / N04	静态页面与接口响应	启动真实 WSGI HTTP 服务	GET /, /style.css, /app.js 并连续执行 10 次 /api/state 测耗时	静态资源均 200 OK；10 次查询平均耗时 < 100ms，峰值 < 200ms	通过	是
+TC-CT02	确认测试	R6 / R7	OrderService 取消边界	ORD-1002 待报价、ORD-1001 进行中	1. 顾客拒绝 ORD-1002 报价；2. 进行中顾客直接取消；3. 店长带理由取消	拒报价变已取消；进行中顾客取消返回 400 中文提示；店长取消成功	通过	是
+TC-CT03	确认测试	M01 / M05 / R6	注册、异议无需补做与终态拦截	空库新启动	1. 注册 cust_c 并登录；2. 下单履约提交→提出异议→店长核实无需补做完成；3. 已完成再取消	注册登录正常；核实完成后状态变已完成，后续取消返回 400 拦截	通过	是
