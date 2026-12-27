@@ -1,0 +1,23 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+[*] --> 待报价 : 定制任务
+[*] --> 待顾客下单 : 固定价格
+待报价 --> 待顾客下单 : 店方报价
+待顾客下单 --> 待派单 : 顾客确认价格
+待派单 --> 待接单 : 指定人员
+待接单 --> 待派单 : 拒绝指派
+待接单 --> 进行中 : 接受指派
+进行中 --> 进行中 : 更新进度或确认追加
+进行中 --> 待派单 : 登记交接并换人
+进行中 --> 待确认 : 提交结果
+待确认 --> 已完成 : 顾客认可
+待确认 --> 异议处理中 : 顾客提出差异
+异议处理中 --> 进行中 : 安排补做
+异议处理中 --> 已完成 : 核实完成并记录理由
+已完成 --> [*]
+@enduml

@@ -1,0 +1,45 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+start
+:顾客选择游戏并填写服务要求;
+if (按目标委托？) then (是)
+:店方核对目标、期限并报价;
+else (否)
+:按时长或局数计算预计金额;
+endif
+:顾客确认下单;
+repeat
+:店方核对档期并指派人员;
+:接单人员查看要求并答复;
+repeat while (拒绝指派？) is (是) not (否)
+repeat
+if (服务类别？) then (陪玩)
+:登记实际时长或有效局数;
+if (有追加请求？) then (是)
+:核对档期并展示新增费用;
+if (双方确认且档期允许？) then (是)
+:更新约定数量与总价;
+else (否)
+:保留原约定;
+endif
+endif
+else (代练)
+:按目标清单更新进度;
+if (需要换人？) then (是)
+:记录已完成项并改派;
+:新人员接手剩余任务;
+endif
+endif
+:提交服务结果，顾客核对明细;
+if (有异议？) then (是)
+:店方查验记录并说明处理理由;
+endif
+repeat while (需要补做？) is (是) not (否)
+:结单并开放评价;
+stop
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+skinparam dpi 210
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #456279
+skinparam rectangleBorderColor #385874
+skinparam roundCorner 12
+skinparam nodesep 22
+skinparam ranksep 19
+skinparam Padding 6
+skinparam defaultTextAlignment center
+rectangle "顾客　选购与确认　　　接单人员　接单与记录　　　店方　报价与派单" as roles #E5EFF7
+rectangle "浏览器入口　｜　身份识别与操作权限" as web #F2F5F8
+rectangle "应用服务" as app #FAFCFE {
+rectangle "服务目录与报价\n选择游戏和服务，确认计价方式与金额" as price #E5EFF7
+rectangle "下单与派单\n生成订单编号，接单或退回改派" as order #E5EFF7
+rectangle "游戏陪玩\n按小时或按局计费\n记录时长、局数和追加费用" as play #DCF3ED
+rectangle "游戏代练\n约定目标、期限和整单价格\n更新进度，换人时交接剩余任务" as task #FFF0D8
+rectangle "结单与售后\n核对明细，确认评价或提出异议" as close #E5EFF7
+price -down-> order
+order -down-> play
+order -down-> task
+play -down-> close
+task -down-> close
+}
+database "本地数据库　｜　订单、派单、变更、进度与反馈" as db #F2F5F8
+roles -down-> web
+web -down-> price
+close -down-> db : 各环节按订单编号保存记录
+footer 游戏及语音工具独立使用，服务结果由接单人员填写。
+@enduml

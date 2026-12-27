@@ -1,0 +1,24 @@
+@startmindmap
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+* 电竞服务订单管理系统
+** 用户与人员管理
+*** 身份识别与个人订单
+*** 可接游戏和可用时段
+** 服务目录与报价
+*** 小时单价与按局报价
+*** 定制目标询价与确认
+** 下单与派单
+*** 即时下单或预约
+*** 接单、拒单与改派
+** 服务进度与变更
+*** 陪玩计时、计局与追加
+*** 代练进度与换人交接
+** 结单与售后
+*** 明细核对与评价
+*** 异议处理与补做
+@endmindmap

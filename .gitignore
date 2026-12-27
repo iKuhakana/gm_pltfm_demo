@@ -1,0 +1,23 @@
+# Python 运行缓存与字节码
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 本地运行时数据库与临时文件（保留 schema.sql）
+*.sqlite3
+*.db
+*.log
+*.tmp
+
+# Office 临时锁文件
+~$*.doc
+~$*.docx
+~$*.pptx
+~$*.xlsx
+
+# IDE 与系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

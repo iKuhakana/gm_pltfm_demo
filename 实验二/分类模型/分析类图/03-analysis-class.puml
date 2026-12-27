@@ -1,0 +1,63 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+hide circle
+skinparam classAttributeIconSize 0
+class 顾客 {
+ 顾客编号
+ 联系方式
+}
+class 服务项目 {
+ 游戏与区服
+ 服务类型
+ 计费单位
+}
+abstract class 订单 {
+ 订单编号
+ 确认金额
+ 当前状态
+}
+class 陪玩单 {
+ 时长或局数
+ 约定单价
+ 实际服务量
+}
+class 代练单 {
+ 目标清单
+ 截止时间
+ 整单报价
+}
+class 指派记录 {
+ 轮次
+ 答复与时间
+}
+class 接单人员 {
+ 人员编号
+ 可接项目
+}
+class 费用变更 {
+ 新增数量
+ 确认金额
+}
+class 进度记录 {
+ 已完成内容
+ 记录时间
+}
+class 异议记录 {
+ 差异说明
+ 处理理由
+}
+顾客 "1" -- "0..*" 订单 : 提交
+服务项目 "1" -- "0..*" 订单
+订单 <|-- 陪玩单
+订单 <|-- 代练单
+订单 "1" *-- "0..*" 指派记录
+指派记录 "0..*" -- "1" 接单人员
+陪玩单 "1" *-- "0..*" 费用变更
+订单 "1" *-- "0..*" 进度记录
+订单 "1" *-- "0..*" 异议记录
+@enduml

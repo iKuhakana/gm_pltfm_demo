@@ -1,0 +1,42 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+left to right direction
+actor 顾客 as C
+actor 接单人员 as W
+actor 店方管理员 as M
+rectangle 电竞服务订单管理系统 {
+usecase "选游戏、查看单价" as A
+usecase "提交需求与确认报价" as B
+usecase "查询订单与进度" as D
+usecase "申请加时或加局" as E
+usecase "确认完成与评价" as F
+usecase "提出异议" as G
+usecase "接受或拒绝指派" as H
+usecase "登记服务量与进度" as I
+usecase "确认追加与提交结果" as J
+usecase "维护服务与人员" as K
+usecase "定制报价与派单" as L
+usecase "改派及交接" as N
+usecase "处理异议" as O
+}
+C -- A
+C -- B
+C -- D
+C -- E
+C -- F
+C -- G
+H -- W
+I -- W
+J -- W
+D -- W
+K -- M
+L -- M
+N -- M
+O -- M
+N ..> L : <<extend>>
+@enduml

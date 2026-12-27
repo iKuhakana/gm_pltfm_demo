@@ -1,0 +1,50 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+hide footbox
+actor 顾客 as C
+participant 订单系统 as S
+participant 店方 as M
+participant 接单人员 as W
+C -> S : 提交游戏、服务要求
+alt 按时或按局
+S -> S : 单价 × 数量
+else 目标代练
+S -> M : 转交目标与期限
+M --> S : 返回整单报价
+end
+S --> C : 显示明细
+C -> S : 确认下单
+loop 直到有人接单
+M -> S : 指派可用人员
+S -> W : 发送服务要求
+W --> S : 接受或拒绝
+S --> M : 更新本轮答复
+end
+alt 陪玩
+W -> S : 登记开始时间或有效局数
+opt 追加服务
+C -> S : 申请追加
+S -> W : 核对可用时间
+W --> S : 同意追加
+S --> C : 显示新总额
+C -> S : 确认变更
+end
+else 代练
+W -> S : 更新已完成任务和剩余目标
+end
+W -> S : 提交服务结果
+S --> C : 展示约定与实际明细
+alt 结果一致
+C -> S : 确认结单
+else 有异议
+C -> S : 指出差异
+S -> M : 提交订单与变更记录
+M -> S : 登记处理理由与决定
+S --> W : 需要补做时退回执行
+end
+@enduml

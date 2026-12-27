@@ -1,0 +1,28 @@
+@startuml
+skinparam dpi 190
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam ArrowColor #294C66
+skinparam roundCorner 10
+component "浏览器页面\n顾客端 · 接单端 · 店方端" as UI
+package "应用服务" {
+component "身份检查与订单接口" as API
+component "服务目录与报价" as Q
+component "派单与人员管理" as A
+component "服务记录与变更" as R
+component "结单与售后" as C
+component "订单数据访问" as DAO
+}
+database "本地数据库" as DB
+UI --> API : 请求与响应
+API --> Q
+API --> A
+API --> R
+API --> C
+Q --> DAO
+A --> DAO
+R --> DAO
+C --> DAO
+DAO --> DB : 保存和查询
+@enduml
