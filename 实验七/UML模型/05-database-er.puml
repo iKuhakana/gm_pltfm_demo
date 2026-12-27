@@ -61,6 +61,8 @@ entity "orders (订单主表)" as orders {
   * slot_key : TEXT
   * target_desc : TEXT
   * deadline_at : TEXT
+  * cancel_reason : TEXT
+  * result_summary : TEXT
   * created_at : TEXT
 }
 

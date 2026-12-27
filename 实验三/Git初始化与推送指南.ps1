@@ -2,7 +2,7 @@
 .SYNOPSIS
     电竞服务订单管理系统 - Git 仓库初始化与基线推送脚本
 .EXAMPLE
-    .\Git初始化与推送指南.ps1 -RemoteUrl "https://github.com/<username>/esports-service-order-system.git"
+    .\Git初始化与推送指南.ps1 -RemoteUrl "git@github.com:iKuhakana/gm_pltfm_demo.git"
 #>
 param(
     [Parameter(Mandatory = $false)]
