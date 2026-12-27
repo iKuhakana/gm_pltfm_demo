@@ -1,0 +1,67 @@
+@startuml
+title 电竞服务订单管理系统——服务进度与变更时序图
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam sequenceMessageAlign center
+skinparam sequenceArrowThickness 1.1
+skinparam ParticipantPadding 10
+skinparam BoxPadding 12
+
+actor "顾客" as Customer
+boundary "订单详情页" as OrderPage
+control "进度控制" as ProgressControl
+control "派单控制" as DispatchControl
+database "订单与进度库" as DB
+boundary "接单工作页" as StaffPage
+actor "接单人员" as Staff
+boundary "店方工作台" as AdminPage
+actor "店方管理员" as Admin
+
+alt 陪玩服务
+    Staff -> StaffPage : 登记开始时间或有效局数
+    StaffPage -> ProgressControl : 提交实际服务量
+    ProgressControl -> DB : 保存进度记录并更新已完成量
+    ProgressControl --> StaffPage : 显示已完成数量
+    Customer -> OrderPage : 申请追加时长或局数
+    OrderPage -> ProgressControl : 提交追加请求
+    ProgressControl -> DB : 读取原约定与当前数量，计算新增金额
+    ProgressControl -> DispatchControl : 检查增加时段是否冲突
+    DispatchControl -> DB : 查询人员档期与订单安排
+    DB --> DispatchControl : 返回占用情况
+    alt 档期允许
+        DispatchControl --> ProgressControl : 通过时段检查
+        ProgressControl -> StaffPage : 展示追加请求与新增费用
+        Staff -> StaffPage : 确认可继续服务
+        StaffPage -> ProgressControl : 提交接单人员确认
+        ProgressControl -> OrderPage : 展示新增费用与总额
+        Customer -> OrderPage : 确认追加金额
+        OrderPage -> ProgressControl : 提交顾客确认
+        ProgressControl -> DB : 保存已确认费用变更，更新总额
+        ProgressControl --> OrderPage : 显示更新后的订单明细
+        ProgressControl --> StaffPage : 显示更新后的约定
+    else 档期冲突
+        ProgressControl --> OrderPage : 提示时段不可用并保留原约定
+        ProgressControl --> StaffPage : 提示原约定不变
+    end
+else 代练服务
+    Staff -> StaffPage : 更新已完成任务项
+    StaffPage -> ProgressControl : 提交任务完成情况
+    ProgressControl -> DB : 保存任务项状态与进度记录
+    ProgressControl --> StaffPage : 显示已完成项与剩余项
+    opt 人员需要交接
+        Staff -> StaffPage : 登记已完成项并提交交接说明
+        StaffPage -> ProgressControl : 提交交接申请
+        ProgressControl -> DB : 保存交接记录并置订单为待派单
+        ProgressControl --> AdminPage : 提示订单待重新指派
+        Admin -> AdminPage : 查看交接说明并指派接替人员
+        AdminPage -> DispatchControl : 创建下一轮指派
+        DispatchControl -> DB : 保存新指派并置为待答复
+        DispatchControl -> StaffPage : 显示原目标、期限与剩余任务
+        Staff -> StaffPage : 接替人员查看并接受
+        StaffPage -> DispatchControl : 确认接受
+        DispatchControl -> DB : 保存接受，订单转进行中
+    end
+end
+@enduml

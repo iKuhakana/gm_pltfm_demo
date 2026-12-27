@@ -1,0 +1,63 @@
+@startuml
+title 图7-3 电竞服务订单管理系统——核心业务活动图（派单互斥与追加/交接规则）
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 12
+
+|店方管理员|
+start
+:选择“待派单”订单并指定接单人员;
+
+|应用协调与领域校验 (UseCaseCoord + M01/M03)|
+:开启本地 SQLite 事务;
+if (订单状态为“待派单”且目标人员在可接范围?) then (否)
+  :事务回滚，返回中文拦截原因;
+  stop
+else (是)
+  if (目标人员在对应时段已有未结束订单?) then (冲突)
+    :事务回滚，提示“档期冲突，不可派单”;
+    stop
+  else (空闲)
+    :订单状态置为“待接单”，写入新轮次记录(轮次+1)并锁定档期;
+    :提交事务;
+  endif
+endif
+
+|接单人员|
+:在接单工作台查看指派并答复;
+if (选择接受指派?) then (拒绝)
+  |应用协调与领域校验 (UseCaseCoord + M01/M03)|
+  :当前轮次置为“已拒绝”，释放占档，订单退回“待派单”;
+  note right: 保留原订单编号与本轮拒单历史
+  stop
+else (接受)
+  |应用协调与领域校验 (UseCaseCoord + M01/M03)|
+  :当前轮次置为“已接受”，订单状态迁移为“进行中”;
+endif
+
+|履约执行与变更分支 (M04)|
+if (服务类别?) then (陪玩单（按时/按局）)
+  :登记有效已完成数量（等待时间不计费）;
+  if (是否发起追加时长/局数?) then (是)
+    :生成 FeeChange 记录（is_effective=0）;
+    if (档期允许 且 人员确认 且 顾客确认?) then (三条件满足)
+      :事务内累加约定数量与确认金额，置 is_effective=1;
+    else (任一缺失)
+      :维持原约定数量与金额，completed_qty 不变;
+    endif
+  endif
+else (代练单（整单目标）)
+  :按 TaskItem 勾选任务完成项;
+  if (店方发起换人交接?) then (是)
+    :写 HandoverRecord，保留已完成 TaskItem;
+    :当前指派置“已交接”，订单回“待派单”，整单报价不折算;
+    stop
+  endif
+endif
+
+|接单人员|
+:提交服务结果;
+|应用协调与领域校验 (UseCaseCoord + M01/M03)|
+:订单状态转为“待确认”（严禁直接标为已完成）;
+stop
+@enduml

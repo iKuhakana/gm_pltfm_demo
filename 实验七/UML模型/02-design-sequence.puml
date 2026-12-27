@@ -1,0 +1,83 @@
+@startuml
+title 图7-2 电竞服务订单管理系统——详细设计顺序图（跨模块事务主线）
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 12
+
+actor "操作者\n(顾客/人员/店长)" as Actor
+participant "WebBoundary" as Web
+participant "UseCaseCoord" as Coord
+participant "AccountService\n(M01)" as M01
+participant "CatalogService\n(M02)" as M02
+participant "OrderService\n(M03)" as M03
+participant "FulfillmentService\n(M04)" as M04
+participant "AftersaleService\n(M05)" as M05
+database "SQLiteStore\n(本地事务)" as Store
+
+== 场景1：下单固化快照（M02 → M03） ==
+Actor -> Web : POST /api/action (createFixedOrder)
+Web -> Coord : 传入会话用户与表单参数
+Coord -> M01 : requireRole(user, "CUSTOMER")
+Coord -> Store : beginTx()
+Coord -> M02 : getPriceSnapshot(itemId)
+M02 --> Coord : 返回在售单价(分)与名称快照
+Coord -> M03 : buildFixedOrder(uid, snap, qty, slot)
+M03 --> Coord : status=待派单, confirmedAmountCent=unit*qty
+Coord -> Store : INSERT orders → commit()
+Store --> Web : 返回唯一 orderId 与订单视图
+
+== 场景2：派单、拒单释放与同号改派（M01 → M03） ==
+Actor -> Web : POST /api/action (dispatchOrder, staffA)
+Web -> Coord : 店长指派人员A
+Coord -> Store : beginTx()
+Coord -> M01 : checkStaffScopeAndSlot(staffA, game, type, slot)
+alt 范围不符或档期冲突
+  M01 --> Coord : 抛出业务校验异常
+  Coord -> Store : rollback()
+  Coord --> Web : 400 中文原因（保留原状态待派单）
+else 校验通过
+  Coord -> M03 : assignToStaff(order, staffA, roundNo=1)
+  Coord -> Store : UPDATE orders=待接单 + INSERT assignments + 占档 → commit()
+end
+
+Actor -> Web : POST /api/action (respondDispatch, reject)
+Web -> Coord : 人员A拒单
+Coord -> Store : beginTx()
+Coord -> M03 : replyAssignment(order, staffA, accept=false)
+Coord -> M01 : releaseSlot(staffA, slot)
+Coord -> Store : UPDATE assignments=已拒绝 + UPDATE orders=待派单 → commit()
+
+== 场景3：陪玩双方确认追加（M01 + M03 + M04） ==
+Actor -> Web : POST /api/action (applyFeeChange / confirmFeeChange)
+Web -> Coord : 申请或确认追加
+Coord -> Store : beginTx()
+Coord -> M04 : approveFeeChange(order, change, actorRole)
+Coord -> M01 : checkStaffScopeAndSlot(curStaff, ..., newSlot)
+alt 仅单方确认或档期冲突
+  Coord -> Store : 保存待确认记录（isEffective=0）→ commit()
+  Coord --> Web : 提示“已登记，暂未改总额”
+else 双方已确认且档期允许
+  Coord -> Store : UPDATE fee_changes(isEffective=1) + UPDATE orders(agreedQty+=addQty, confirmedAmountCent+=addCent) → commit()
+end
+
+== 场景4：提交待确认、异议退回与单次评价（M04 + M05） ==
+Actor -> Web : POST /api/action (submitResult)
+Coord -> M04 : submitForConfirm(order, staffId)
+Coord -> Store : UPDATE orders=待确认 → commit()
+
+alt 顾客提出异议并由店方退回补做
+  Actor -> Web : raiseObjection(detail)
+  Coord -> M05 : createObjection(order, detail)
+  Coord -> Store : INSERT objections(待核实) + UPDATE orders=异议处理中 → commit()
+  Actor -> Web : resolveObjection(rework=true, reason)
+  Coord -> M05 : resolveObjection(order, obj, rework=true, reason)
+  Coord -> Store : INSERT resolutions + UPDATE objections=待补做 + UPDATE orders=进行中 → commit()
+else 顾客确认完成并提交评价
+  Actor -> Web : confirmComplete(orderId)
+  Coord -> M05 : customerConfirm(order, uid)
+  Coord -> Store : UPDATE orders=已完成 → commit()
+  Actor -> Web : submitReview(orderId, score, comment)
+  Coord -> M05 : createReview(order, uid, score, comment)
+  Coord -> Store : INSERT reviews (UNIQUE order_id 防重复评价) → commit()
+end
+@enduml

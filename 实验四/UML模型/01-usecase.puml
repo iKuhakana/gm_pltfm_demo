@@ -1,0 +1,107 @@
+@startuml
+title 电竞服务订单管理系统——需求分析用例图
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam nodesep 18
+skinparam ranksep 22
+
+actor "游客" as Guest
+actor "顾客" as Customer
+actor "接单人员" as Staff
+actor "店方管理员" as Admin
+
+Guest <|-- Customer
+Guest <|-- Staff
+Guest <|-- Admin
+
+package "电竞服务订单管理系统" {
+    package "账户与人员" {
+        usecase "注册与登录" as UC_Login
+        usecase "查询订单与进度" as UC_Query
+        usecase "维护接单范围与状态" as UC_StaffRange
+    }
+    package "服务目录与报价" {
+        usecase "浏览并筛选服务" as UC_Browse
+        usecase "维护服务项目" as UC_MaintService
+        usecase "提交定制需求" as UC_CustomReq
+        usecase "核验并提交报价" as UC_Quote
+        usecase "确认或拒绝报价" as UC_ConfirmQuote
+    }
+    package "下单与派单" {
+        usecase "确认下单" as UC_CreateOrder
+        usecase "取消订单" as UC_Cancel
+        usecase "指派接单人员" as UC_Assign
+        usecase "答复指派" as UC_Answer
+        usecase "改派人员" as UC_Reassign
+    }
+    package "服务进度与变更" {
+        usecase "登记服务时长或有效局数" as UC_LogPlay
+        usecase "更新代练任务进度" as UC_UpdateTask
+        usecase "记录交接进度" as UC_Handover
+        usecase "申请追加时长或局数" as UC_AddReq
+        usecase "确认追加及费用" as UC_ConfirmAdd
+    }
+    package "结单与售后" {
+        usecase "提交服务结果" as UC_Submit
+        usecase "确认完成" as UC_Complete
+        usecase "评价订单" as UC_Review
+        usecase "提出异议" as UC_Objection
+        usecase "处理异议" as UC_Resolve
+        usecase "记录处理结果" as UC_Record
+    }
+}
+
+Guest --> UC_Login
+Guest --> UC_Browse
+
+Customer --> UC_Query
+Customer --> UC_CustomReq
+Customer --> UC_ConfirmQuote
+Customer --> UC_CreateOrder
+Customer --> UC_Cancel
+Customer --> UC_AddReq
+Customer --> UC_ConfirmAdd
+Customer --> UC_Complete
+Customer --> UC_Review
+Customer --> UC_Objection
+
+Staff --> UC_Query
+Staff --> UC_Answer
+Staff --> UC_LogPlay
+Staff --> UC_UpdateTask
+Staff --> UC_Handover
+Staff --> UC_ConfirmAdd
+Staff --> UC_Submit
+
+Admin --> UC_Query
+Admin --> UC_StaffRange
+Admin --> UC_MaintService
+Admin --> UC_Quote
+Admin --> UC_Assign
+Admin --> UC_Reassign
+Admin --> UC_Resolve
+
+UC_CustomReq .> UC_Login : <<include>>
+UC_CreateOrder .> UC_Login : <<include>>
+UC_Query .> UC_Login : <<include>>
+UC_Answer .> UC_Login : <<include>>
+UC_Objection .> UC_Login : <<include>>
+UC_AddReq .> UC_Query : <<include>>
+UC_Resolve .> UC_Record : <<include>>
+UC_Review .> UC_Complete : <<extend>>
+UC_Reassign .> UC_Assign : <<extend>>
+
+note right of UC_Login
+  游客可浏览并筛选服务；
+  顾客、接单人员、店方管理员
+  的业务操作以登录为前提。
+end note
+
+note bottom of UC_ConfirmAdd
+  追加须经接单人员确认可用、
+  顾客确认新增金额及档期检查。
+end note
+@enduml

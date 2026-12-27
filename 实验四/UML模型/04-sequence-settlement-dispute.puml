@@ -1,0 +1,69 @@
+@startuml
+title 电竞服务订单管理系统——结单、评价与异议处理时序图
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam sequenceMessageAlign center
+skinparam sequenceArrowThickness 1.1
+skinparam ParticipantPadding 10
+skinparam BoxPadding 12
+
+actor "接单人员" as Staff
+boundary "接单工作页" as StaffPage
+control "进度控制" as ProgressControl
+database "订单与售后库" as DB
+actor "顾客" as Customer
+boundary "订单详情页" as OrderPage
+control "售后控制" as AftersaleControl
+boundary "店方工作台" as AdminPage
+actor "店方管理员" as Admin
+
+Staff -> StaffPage : 填写服务结果与实际服务量
+StaffPage -> ProgressControl : 提交结单请求
+ProgressControl -> DB : 保存结果并置订单为待确认
+ProgressControl -> OrderPage : 展示原约定、变更与实际明细
+Customer -> OrderPage : 查看订单明细
+
+alt 顾客确认完成
+    Customer -> OrderPage : 确认完成
+    OrderPage -> ProgressControl : 提交确认
+    ProgressControl -> DB : 置订单为已完成
+    ProgressControl --> OrderPage : 显示已完成
+    opt 顾客填写评价
+        Customer -> OrderPage : 提交评分与评价
+        OrderPage -> AftersaleControl : 转发评价请求
+        AftersaleControl -> DB : 检查是否已评价
+        alt 尚未评价
+            AftersaleControl -> DB : 保存评价记录
+            AftersaleControl --> OrderPage : 显示评价成功
+        else 已评价
+            AftersaleControl --> OrderPage : 提示不可重复评价
+        end
+    end
+else 顾客提出异议
+    Customer -> OrderPage : 填写差异说明
+    OrderPage -> AftersaleControl : 提交异议
+    AftersaleControl -> DB : 创建异议记录并置订单为异议处理中
+    AftersaleControl -> AdminPage : 显示待核实异议
+    Admin -> AdminPage : 查看原约定、变更与双方说明
+    AdminPage -> AftersaleControl : 置异议为核实中
+    AdminPage -> AftersaleControl : 提交处理结论与理由
+    alt 需要补做
+        AftersaleControl -> DB : 异议转待补做，订单退回进行中
+        AftersaleControl -> StaffPage : 展示补做要求
+        Staff -> StaffPage : 补做并重新提交结果
+        StaffPage -> ProgressControl : 提交补充服务结果
+        ProgressControl -> DB : 保存补充进度并置订单为待确认
+        ProgressControl -> OrderPage : 展示补做结果
+        Customer -> OrderPage : 核对补做并确认
+        OrderPage -> AftersaleControl : 确认补做结果
+        AftersaleControl -> DB : 置异议已解决、订单已完成
+        AftersaleControl --> OrderPage : 显示处理结果
+    else 无需补做
+        AftersaleControl -> DB : 记录处理理由，置异议为已驳回
+        AftersaleControl -> DB : 置订单为已完成
+        AftersaleControl --> OrderPage : 显示处理结论与理由
+    end
+end
+@enduml

@@ -1,0 +1,114 @@
+@startuml
+title 图6-1 电竞服务订单管理系统——用户界面类图
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 13
+skinparam nodesep 20
+skinparam ranksep 24
+
+package "页面视图（边界类）" {
+  class "登录与身份切换页" as LoginView <<boundary>> {
+    - account: String
+    - roleTab: UserRole
+    + submitLogin()
+    + switchDemoRole()
+    + showError(msg)
+  }
+
+  class "服务目录与下单页" as CatalogOrderView <<boundary>> {
+    - gameFilter: String
+    - serviceTypeFilter: ServiceType
+    - selectedItem: ServiceItem
+    + filterServices()
+    + openCreateDialog(item)
+    + submitCustomQuoteReq()
+  }
+
+  class "订单列表与详情页" as OrderDetailView <<boundary>> {
+    - statusFilter: OrderStatus
+    - currentOrder: Order
+    + renderOrderCard(order)
+    + openAddFeeDialog(order)
+    + openObjectionDialog(order)
+    + openReviewDialog(order)
+  }
+
+  class "接单工作页" as StaffView <<boundary>> {
+    - assignedOrders: List<Order>
+    + acceptOrReject(orderId)
+    + recordProgress(orderId)
+    + confirmAddFee(changeId)
+    + submitResult(orderId)
+  }
+
+  class "店方管理工作台" as AdminView <<boundary>> {
+    - catalogList: List<ServiceItem>
+    - staffList: List<StaffProfile>
+    + saveServiceItem()
+    + submitQuote(orderId, amount)
+    + assignStaff(orderId, staffId)
+    + resolveObjection(objId)
+  }
+}
+
+package "交互弹窗与界面控制" {
+  class "通用操作对话框" as ActionDialog <<boundary>> {
+    - mode: String
+    - formData: Map
+    + validateInput(): Boolean
+    + submitAction()
+    + closeAndRestore()
+  }
+
+  class "界面总控器" as UIController <<control>> {
+    - currentUser: User
+    - stateSnapshot: AppState
+    + navigateByRole(role)
+    + refreshView()
+    + renderToast(msg, isError)
+  }
+
+  interface "应用接口契约" as ApiContract <<interface>> {
+    + getState(): AppState
+    + postAction(action, payload): Result
+  }
+}
+
+package "数据源适配器（离线演示 / 联机接口）" {
+  class "离线原型演示库" as DemoStore <<service>> {
+    - mockData: MemoryState
+    + getState(): AppState
+    + postAction(action, payload): Result
+    + resetDemoData()
+  }
+
+  class "本地 HTTP 适配器" as HttpApiStore <<service>> {
+    - endpoint: String = "/api"
+    + getState(): AppState
+    + postAction(action, payload): Result
+  }
+}
+
+LoginView --> UIController : 登录/切换身份
+CatalogOrderView --> UIController : 查询目录与下单
+OrderDetailView --> UIController : 查进度/确认/评价/异议
+StaffView --> UIController : 接拒单/登记/提交结果
+AdminView --> UIController : 报价/派改派/裁定
+
+CatalogOrderView ..> ActionDialog : 弹出下单/询价框
+OrderDetailView ..> ActionDialog : 弹出追加/异议/评价框
+AdminView ..> ActionDialog : 弹出报价/派单/裁定框
+ActionDialog --> UIController : 校验后提交动作
+
+UIController --> ApiContract : 调用统一状态与动作接口
+DemoStore ..|> ApiContract : 离线原型实现
+HttpApiStore ..|> ApiContract : 联机服务实现
+
+note bottom of UIController
+  所有页面统一从 AppState 渲染；
+  金额显示元（如 39.00），接口提交分（3900）；
+  接口失败保留原输入并显示中文原因。
+end note
+@enduml

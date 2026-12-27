@@ -1,0 +1,232 @@
+@startuml
+title 电竞服务订单管理系统——需求分析类图
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 13
+skinparam nodesep 20
+skinparam ranksep 20
+hide methods
+hide circle
+
+package "账户与人员" {
+    enum "用户角色" as UserRole {
+        顾客
+        接单人员
+        店方管理员
+    }
+    class "用户" as User <<entity>> {
+        +userId: UUID
+        +account: String
+        +displayName: String
+        +passwordHash: String
+        +role: UserRole
+    }
+    class "接单人员档案" as StaffProfile <<entity>> {
+        +profileId: UUID
+        +服务说明: String
+        +当前状态: String
+    }
+    class "可接范围" as AcceptScope <<entity>> {
+        +scopeId: UUID
+        +游戏: String
+        +服务类型: ServiceType
+        +可用时段: String
+    }
+    User "1" -- "0..1" StaffProfile : 具备（仅接单人员）
+    StaffProfile "1" *-- "1..*" AcceptScope : 声明
+}
+
+package "服务目录" {
+    enum "服务类型" as ServiceType {
+        按时陪玩
+        按局陪玩
+        目标代练
+    }
+    enum "计费单位" as BillingUnit {
+        小时
+        局
+        整单
+    }
+    class "游戏" as Game <<entity>> {
+        +gameId: UUID
+        +gameName: String
+        +区服说明: String
+    }
+    class "服务项目" as ServiceItem <<entity>> {
+        +itemId: UUID
+        +itemName: String
+        +服务类型: ServiceType
+        +计费单位: BillingUnit
+        +单价: Integer
+        +是否在售: Boolean
+        +说明: Text
+    }
+    Game "1" -- "0..*" ServiceItem : 包含
+}
+
+package "订单与履约" {
+    enum "订单状态" as OrderStatus {
+        待报价
+        待顾客确认
+        待派单
+        待接单
+        进行中
+        待确认
+        异议处理中
+        已完成
+        已取消
+    }
+    enum "指派状态" as AssignmentStatus {
+        待答复
+        已接受
+        已拒绝
+        已撤回
+        已交接
+        已结束
+    }
+    abstract class "订单" as Order <<entity>> {
+        +orderId: UUID
+        +状态: OrderStatus
+        +确认金额: Integer
+        +是否定制: Boolean
+        +创建时间: DateTime
+    }
+    class "陪玩单" as PlayOrder <<entity>> {
+        +服务类型: ServiceType
+        +约定数量: Integer
+        +已完成数量: Integer
+        +开始时间: DateTime
+    }
+    class "代练单" as BoostOrder <<entity>> {
+        +目标说明: Text
+        +截止时间: DateTime
+        +整单报价: Integer
+    }
+    class "指派记录" as Assignment <<entity>> {
+        +assignmentId: UUID
+        +轮次: Integer
+        +状态: AssignmentStatus
+        +答复时间: DateTime
+        +说明: String
+    }
+    class "服务进度" as ProgressRecord <<entity>> {
+        +progressId: UUID
+        +服务量: Integer
+        +进度说明: String
+        +记录时间: DateTime
+    }
+    class "任务项" as TaskItem <<entity>> {
+        +taskId: UUID
+        +任务名称: String
+        +是否完成: Boolean
+        +完成时间: DateTime
+    }
+    class "交接记录" as HandoverRecord <<entity>> {
+        +handoverId: UUID
+        +交接说明: String
+        +交接时间: DateTime
+    }
+    class "费用变更" as FeeChange <<entity>> {
+        +changeId: UUID
+        +新增数量: Integer
+        +新增金额: Integer
+        +人员确认时间: DateTime
+        +顾客确认时间: DateTime
+        +是否生效: Boolean
+    }
+    ServiceItem "1" -- "0..*" Order : 被订购
+    User "1" -- "0..*" Order : 顾客提交
+    Order <|-- PlayOrder
+    Order <|-- BoostOrder
+    Order "1" *-- "0..*" Assignment
+    Assignment "0..*" --> "1" StaffProfile : 指派给
+    Order "1" *-- "0..*" ProgressRecord
+    Order "1" *-- "0..*" HandoverRecord
+    BoostOrder "1" *-- "1..*" TaskItem : 分解
+    PlayOrder "1" *-- "0..*" FeeChange : 追加费用
+}
+
+package "结单与售后" {
+    enum "异议状态" as ObjectionStatus {
+        待核实
+        核实中
+        待补做
+        已解决
+        已驳回
+        已撤回
+    }
+    class "异议记录" as Objection <<entity>> {
+        +objectionId: UUID
+        +差异说明: Text
+        +状态: ObjectionStatus
+        +处理理由: Text
+        +提出时间: DateTime
+        +处理时间: DateTime
+    }
+    class "处理记录" as ResolutionRecord <<entity>> {
+        +resolutionId: UUID
+        +处理动作: String
+        +处理说明: String
+        +处理时间: DateTime
+    }
+    class "评价" as Review <<entity>> {
+        +reviewId: UUID
+        +评分: Integer
+        +评价内容: Text
+        +评价时间: DateTime
+    }
+    Order "1" *-- "0..*" Objection
+    Objection "1" *-- "0..*" ResolutionRecord
+    User "1" -- "0..*" ResolutionRecord : 管理员处理
+    Order "0..1" -- "0..1" Review : 完成后评价
+}
+
+package "边界与控制" {
+    class "下单页面" as OrderPage <<boundary>>
+    class "订单详情页" as OrderDetailPage <<boundary>>
+    class "接单工作页" as StaffPage <<boundary>>
+    class "店方工作台" as AdminPage <<boundary>>
+    class "报价控制" as QuoteControl <<control>>
+    class "订单控制" as OrderControl <<control>>
+    class "派单控制" as DispatchControl <<control>>
+    class "进度控制" as ProgressControl <<control>>
+    class "售后控制" as AftersaleControl <<control>>
+
+    OrderPage --> QuoteControl : 查询服务与报价
+    OrderPage --> OrderControl : 提交订单
+    OrderDetailPage --> ProgressControl : 查看进度
+    OrderDetailPage --> AftersaleControl : 评价或提出异议
+    StaffPage --> DispatchControl : 答复指派
+    StaffPage --> ProgressControl : 登记进度或提交结果
+    AdminPage --> QuoteControl : 维护服务与报价
+    AdminPage --> DispatchControl : 指派或改派
+    AdminPage --> AftersaleControl : 处理异议
+    OrderControl ..> Order : 管理
+    QuoteControl ..> ServiceItem : 读取
+    QuoteControl ..> FeeChange : 生成变更
+    QuoteControl ..> Game : 查询
+    DispatchControl ..> Assignment : 管理
+    ProgressControl ..> ProgressRecord : 保存
+    ProgressControl ..> TaskItem : 更新
+    ProgressControl ..> HandoverRecord : 登记
+    AftersaleControl ..> Objection : 处理
+    AftersaleControl ..> ResolutionRecord : 记录
+    AftersaleControl ..> Review : 保存
+}
+
+note bottom of Order
+  确认金额以“分”保存；变更必须经双方确认。
+  待确认不等于已完成。
+end note
+
+note bottom of FeeChange
+  仅陪玩单追加使用；未同时满足双方确认
+  与档期检查时不生效。
+end note
+
+note bottom of Assignment
+  同一订单同一时刻至多一名已接受
+  且未结束的接单人员。
+end note
+@enduml

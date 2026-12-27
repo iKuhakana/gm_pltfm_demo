@@ -1,0 +1,49 @@
+@startuml
+title 图7-4 电竞服务订单管理系统——详细设计状态图（订单与指派/异议协同迁移）
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+
+state "订单主状态机（orders.status）" as OrderSM {
+  state "待报价" as Quoting
+  state "待顾客确认" as PendingCust
+  state "待派单" as PendingDispatch
+  state "待接单" as PendingAccept
+  state "进行中" as InProgress
+  state "待确认" as PendingConfirm
+  state "异议处理中" as Disputing
+  state "已完成" as Completed
+  state "已取消" as Cancelled
+
+  [*] --> Quoting : 提交定制代练\n[不占档期]
+  [*] --> PendingDispatch : 提交固定价陪玩\n[锁定单价快照]
+  Quoting --> PendingCust : 店方提交整单报价\n[金额>0]
+  PendingCust --> PendingDispatch : 顾客接受报价\n[固化confirmed_amount_cent]
+  PendingCust --> Cancelled : 顾客拒绝报价
+  PendingDispatch --> PendingAccept : 店方指派人员\n[范围匹配且档期空闲 / 轮次+1]
+  PendingAccept --> PendingDispatch : 人员拒绝或店方撤回\n[轮次标已拒绝/撤回，释放档期]
+  PendingAccept --> InProgress : 人员接受\n[当前有效指派唯一]
+  PendingDispatch --> Cancelled : 顾客取消本人订单
+  PendingAccept --> Cancelled : 顾客取消本人订单\n[释放占档]
+  InProgress --> InProgress : 登记进度 / 三条件齐备追加\n[金额分账累加]
+  InProgress --> PendingDispatch : 代练换人交接\n[保留TaskItem，写HandoverRecord]
+  InProgress --> PendingConfirm : 人员提交结果
+  InProgress --> Cancelled : 店方同意取消并记录理由
+  PendingConfirm --> Completed : 顾客确认完成\n[解锁单次评价]
+  PendingConfirm --> Disputing : 顾客提出异议\n[写Objection=待核实]
+  Disputing --> InProgress : 店方裁定退回补做\n[写ResolutionRecord，Objection=待补做]
+  Disputing --> Completed : 店方核实无需补做\n[写理由，Objection=已解决/已驳回]
+  Completed --> [*]
+  Cancelled --> [*]
+}
+
+note bottom of OrderSM
+  详细设计约束：
+  1. 任意时刻同一 order_id 在 assignments 中至多存在 1 条 status='已接受' 的记录；
+  2. 待确认期间若未收到顾客操作，系统不自动迁移至已完成；
+  3. 仅 status='已完成' 且 reviews 无该 order_id 记录时允许评价一次。
+end note
+@enduml

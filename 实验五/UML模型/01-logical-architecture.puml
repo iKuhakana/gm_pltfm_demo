@@ -1,0 +1,83 @@
+@startuml
+title 图5-1 电竞服务订单管理系统——逻辑架构模型图
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 13
+skinparam nodesep 22
+skinparam ranksep 26
+
+actor "游客 / 顾客 / 接单人员 / 店方管理员" as Users
+
+package "表示层（浏览器端）" {
+  component "目录与下单页\n(服务筛选/定制询价/下单)" as OrderUI
+  component "订单详情与售后页\n(进度/追加确认/评价/异议)" as DetailUI
+  component "接单工作台\n(接拒单/计费登记/交接/提交)" as StaffUI
+  component "店方管理工作台\n(目录/报价/派改派/异议裁定)" as AdminUI
+}
+
+package "应用与接口边界层（HTTP + 用例编排）" {
+  component "Web 边界与会话管理\n(HTTP/JSON 路由、会话认证)" as WebBoundary
+  component "应用用例协调器\n(身份核验、事务边界、统一错误返回)" as UseCaseCoord
+}
+
+package "领域业务层（对应 M01—M05 核心规则）" {
+  component "M01 账户与人员模块\n(User / StaffProfile / AcceptScope)" as M01
+  component "M02 服务目录与报价模块\n(Game / ServiceItem / 报价规则)" as M02
+  component "M03 下单与派单模块\n(Order / Assignment / 档期互斥)" as M03
+  component "M04 进度与变更模块\n(PlayOrder / BoostOrder / FeeChange / 交接)" as M04
+  component "M05 结单与售后模块\n(Objection / ResolutionRecord / Review)" as M05
+}
+
+package "基础设施适配层" {
+  component "数据仓储适配器\n(SQLiteStore：显式事务、外键、约束映射)" as Store
+  database "本地关系数据库\n(SQLite：订单/轮次/进度/异议/评价)" as DB
+}
+
+cloud "系统外协作（无自动接口）" {
+  component "游戏客户端 / 语音工具 / 线下收付\n(由当事人线外完成并手工登记)" as ExternalTools
+}
+
+Users --> OrderUI
+Users --> DetailUI
+Users --> StaffUI
+Users --> AdminUI
+
+OrderUI --> WebBoundary : HTTP / JSON
+DetailUI --> WebBoundary : HTTP / JSON
+StaffUI --> WebBoundary : HTTP / JSON
+AdminUI --> WebBoundary : HTTP / JSON
+
+WebBoundary --> UseCaseCoord : 解析请求与会话用户
+
+UseCaseCoord --> M01 : 登录与权限校验
+UseCaseCoord --> M02 : 查询目录/定制报价
+UseCaseCoord --> M03 : 建单/派单/答复/取消
+UseCaseCoord --> M04 : 登记进度/追加/交接
+UseCaseCoord --> M05 : 确认/评价/异议处理
+UseCaseCoord --> Store : 开启并提交本地事务
+
+M03 ..> M01 : 读取可接范围与人员状态
+M03 ..> M02 : 复制服务名称与锁定单价
+M04 ..> M01 : 核对追加时段可用性
+M04 ..> M03 : 校验当前指派与状态
+M05 ..> M03 : 核验待确认/已完成状态
+
+Store --> DB : SQL 参数化读写
+
+Users ..> ExternalTools : 线外对局与沟通
+
+note right of UseCaseCoord
+  分层模块化单体边界：
+  1. 表示层不直接读写数据库；
+  2. 领域模块仅处理业务规则与状态校验；
+  3. 跨对象写入由协调器在单一本地事务内提交。
+end note
+
+note bottom of Store
+  金额统一以“分”为整数存储；
+  同一订单多次派单沿用同一订单编号。
+end note
+@enduml

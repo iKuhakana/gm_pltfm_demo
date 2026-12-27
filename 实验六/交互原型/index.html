@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电竞服务订单管理系统｜实验六可交互离线原型</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #d8e0ea;
+    --primary: #1f5fd1;
+    --primary-weak: #e8f0fe;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --ok: #15803d;
+    --warn: #b45309;
+    --err: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { font-size: 18px; font-weight: 700; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: var(--primary-weak);
+    color: var(--primary);
+    margin-left: 8px;
+  }
+  .role-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input, textarea {
+    font-family: inherit;
+    font-size: 14px;
+  }
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  button.danger {
+    border-color: #fecaca;
+    color: var(--err);
+    background: #fef2f2;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .container { max-width: 1120px; margin: 18px auto; padding: 0 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { padding: 8px 14px; border-radius: 6px; background: #e5e7eb; border: none; }
+  .tab.active { background: var(--primary); color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .card h3 { margin: 0 0 8px 0; font-size: 16px; }
+  .meta { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #eef2ff;
+    color: #3730a3;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .toast {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    display: none;
+  }
+  .toast.ok { display: block; border-color: #bbf7d0; background: #f0fdf4; color: var(--ok); }
+  .toast.err { display: block; border-color: #fecaca; background: #fef2f2; color: var(--err); }
+  .filter-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  input, select, textarea {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+  }
+  dialog {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    width: min(480px, 92vw);
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, 0.35); }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; }
+  .log-list { font-size: 13px; padding-left: 18px; margin: 6px 0; color: #374151; }
+  .note-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <span class="brand">电竞服务订单管理系统</span>
+    <span class="badge">实验六 · 离线可交互原型</span>
+  </div>
+  <div class="role-bar">
+    <span id="currentUserLabel">当前身份：游客</span>
+    <select id="roleSelect" aria-label="切换演示身份">
+      <option value="guest">游客（未登录）</option>
+      <option value="customer_a">顾客 · 顾客甲</option>
+      <option value="customer_b">顾客 · 顾客乙（越权对照）</option>
+      <option value="staff_lin">接单人员 · 小林</option>
+      <option value="staff_zhou">接单人员 · 小周</option>
+      <option value="admin">店方管理员 · 店长</option>
+    </select>
+    <button onclick="switchDemoRole()">切换身份</button>
+    <button onclick="resetDemo()">重置演示数据</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="note-box">
+    本原型用于界面设计与交互流程演示（含固定陪玩、按局追加、定制代练报价与交接、拒单改派、异议裁定与越权提示）。所有数据均保存在当前页面内存，刷新或点击“重置演示数据”恢复初始状态。
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="tabs" class="tabs"></div>
+  <div id="mainView"></div>
+</div>
+
+<dialog id="modal">
+  <form id="modalForm" method="dialog">
+    <h3 id="modalTitle" style="margin-top:0"></h3>
+    <div id="modalBody"></div>
+    <div id="modalErr" style="color:#b91c1c;font-size:13px;margin:6px 0;"></div>
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" onclick="closeModal()">返回</button>
+      <button type="submit" class="primary">确认提交</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const USERS = {
+  guest: { id: "guest", name: "游客", role: "游客" },
+  customer_a: { id: "customer_a", name: "顾客甲", role: "顾客" },
+  customer_b: { id: "customer_b", name: "顾客乙", role: "顾客" },
+  staff_lin: { id: "staff_lin", name: "小林", role: "接单人员", games: ["三角洲行动", "无畏契约"], types: ["按时陪玩", "按局陪玩", "目标代练"], freeSlot: "2026-12-28 19:00" },
+  staff_zhou: { id: "staff_zhou", name: "小周", role: "接单人员", games: ["三角洲行动", "英雄联盟"], types: ["按时陪玩", "按局陪玩", "目标代练"], freeSlot: "2026-12-28 19:00" },
+  admin: { id: "admin", name: "店长", role: "店方管理员" }
+};
+
+function initialData() {
+  return {
+    currentUserId: "customer_a",
+    activeTab: "catalog",
+    gameFilter: "全部",
+    typeFilter: "全部",
+    statusFilter: "全部",
+    services: [
+      { id: "S01", game: "三角洲行动", name: "烽火地带组队护航陪玩", type: "按时陪玩", unit: "小时", priceCents: 3000, active: true },
+      { id: "S02", game: "无畏契约", name: "排位双排陪玩", type: "按局陪玩", unit: "局", priceCents: 1200, active: true },
+      { id: "S03", game: "三角洲行动", name: "赛季3x3与段位代练（定制报价）", type: "目标代练", unit: "整单", priceCents: 0, active: true },
+      { id: "S04", game: "三角洲行动", name: "旧版航天基地单局陪玩（已下架）", type: "按时陪玩", unit: "小时", priceCents: 3900, active: false }
+    ],
+    orders: [
+      {
+        id: "ORD-1001",
+        customerId: "customer_a",
+        customerName: "顾客甲",
+        serviceId: "S01",
+        serviceName: "烽火地带组队护航陪玩",
+        game: "三角洲行动",
+        serviceType: "按时陪玩",
+        unit: "小时",
+        unitPriceCents: 3000,
+        agreedQty: 2,
+        doneQty: 1,
+        amountCents: 6000,
+        slot: "2026-12-28 19:00",
+        status: "进行中",
+        staffId: "staff_zhou",
+        staffName: "小周",
+        assignments: [
+          { round: 1, staffId: "staff_lin", staffName: "小林", status: "已拒绝", note: "临时有事" },
+          { round: 2, staffId: "staff_zhou", staffName: "小周", status: "已接受", note: "按约开黑" }
+        ],
+        feeChange: null,
+        tasks: [],
+        handovers: [],
+        objection: null,
+        review: null
+      },
+      {
+        id: "ORD-1002",
+        customerId: "customer_a",
+        customerName: "顾客甲",
+        serviceId: "S03",
+        serviceName: "赛季3x3与段位代练（定制报价）",
+        game: "三角洲行动",
+        serviceType: "目标代练",
+        unit: "整单",
+        unitPriceCents: 8000,
+        agreedQty: 1,
+        doneQty: 0,
+        amountCents: 8000,
+        slot: "2026-12-30 18:00 前",
+        status: "进行中",
+        staffId: "staff_lin",
+        staffName: "小林",
+        assignments: [{ round: 1, staffId: "staff_lin", staffName: "小林", status: "已接受", note: "" }],
+        feeChange: null,
+        tasks: [
+          { name: "完成部门前置支线 5 项", done: true },
+          { name: "零号大坝机密撤离与收集任务", done: false }
+        ],
+        handovers: [],
+        objection: null,
+        review: null
+      }
+    ],
+    nextOrderNum: 1003
+  };
+}
+
+let state = initialData();
+let modalSubmitHandler = null;
+
+function centsToYuan(c) { return (c / 100).toFixed(2) + " 元"; }
+
+function showToast(msg, isErr = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast " + (isErr ? "err" : "ok");
+}
+
+function clearToast() {
+  const el = document.getElementById("toast");
+  el.className = "toast";
+  el.textContent = "";
+}
+
+function currentUser() { return USERS[state.currentUserId]; }
+
+function switchDemoRole() {
+  state.currentUserId = document.getElementById("roleSelect").value;
+  const u = currentUser();
+  if (u.role === "游客" || u.role === "顾客") state.activeTab = "catalog";
+  else if (u.role === "接单人员") state.activeTab = "staff";
+  else state.activeTab = "admin";
+  clearToast();
+  render();
+}
+
+function resetDemo() {
+  state = initialData();
+  document.getElementById("roleSelect").value = state.currentUserId;
+  showToast("已重置演示数据。");
+  render();
+}
+
+function openModal(title, bodyHtml, onSubmit) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = bodyHtml;
+  document.getElementById("modalErr").textContent = "";
+  modalSubmitHandler = onSubmit;
+  document.getElementById("modal").showModal();
+}
+
+function closeModal() {
+  document.getElementById("modal").close();
+  modalSubmitHandler = null;
+}
+
+document.getElementById("modalForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (modalSubmitHandler) {
+    const err = modalSubmitHandler();
+    if (err) {
+      document.getElementById("modalErr").textContent = err;
+      return;
+    }
+  }
+  closeModal();
+  render();
+});
+
+function renderTabs() {
+  const u = currentUser();
+  const tabs = [];
+  if (u.role === "游客") {
+    tabs.push({ id: "catalog", label: "服务目录（浏览）" });
+  } else if (u.role === "顾客") {
+    tabs.push({ id: "catalog", label: "服务目录与下单" });
+    tabs.push({ id: "orders", label: "我的订单与售后" });
+  } else if (u.role === "接单人员") {
+    tabs.push({ id: "staff", label: "接单工作页" });
+    tabs.push({ id: "catalog", label: "服务目录（只读）" });
+  } else {
+    tabs.push({ id: "admin", label: "店方管理工作台" });
+    tabs.push({ id: "catalog", label: "目录维护" });
+  }
+  document.getElementById("tabs").innerHTML = tabs.map(t =>
+    `<button class="tab ${state.activeTab === t.id ? "active" : ""}" onclick="state.activeTab='${t.id}';clearToast();render()">${t.label}</button>`
+  ).join("");
+}
+
+function renderCatalog() {
+  const u = currentUser();
+  const games = ["全部", ...new Set(state.services.map(s => s.game))];
+  const types = ["全部", "按时陪玩", "按局陪玩", "目标代练"];
+  const visible = state.services.filter(s => {
+    if (u.role !== "店方管理员" && !s.active) return false;
+    if (state.gameFilter !== "全部" && s.game !== state.gameFilter) return false;
+    if (state.typeFilter !== "全部" && s.type !== state.typeFilter) return false;
+    return true;
+  });
+  let html = `<div class="filter-row">
+    <label>游戏：<select onchange="state.gameFilter=this.value;render()">${games.map(g => `<option ${state.gameFilter===g?"selected":""}>${g}</option>`).join("")}</select></label>
+    <label>类型：<select onchange="state.typeFilter=this.value;render()">${types.map(t => `<option ${state.typeFilter===t?"selected":""}>${t}</option>`).join("")}</select></label>
+    ${u.role === "店方管理员" ? `<button class="primary" onclick="openServiceModal()">+ 新增服务项目</button>` : ""}
+  </div><div class="grid">`;
+  if (!visible.length) html += `<div class="card">当前筛选条件下暂无在售服务。</div>`;
+  visible.forEach(s => {
+    html += `<div class="card">
+      <h3>${s.name} <span class="status">${s.type}</span></h3>
+      <div class="meta">游戏：${s.game} · 计费单位：${s.unit} · 状态：${s.active ? "在售" : "已下架"}</div>
+      <div>${s.type === "目标代练" ? "价格：定制报价（提交目标后由店方报价）" : "单价：" + centsToYuan(s.priceCents) + " / " + s.unit}</div>
+      <div class="actions">`;
+    if (u.role === "游客") {
+      html += `<button onclick="showToast('游客仅可浏览服务，请切换为顾客后再下单或询价。', true)">下单 / 询价（需登录）</button>`;
+    } else if (u.role === "顾客") {
+      html += `<button class="primary" onclick="openOrderModal('${s.id}')">${s.type === "目标代练" ? "提交定制需求" : "立即下单"}</button>`;
+    } else if (u.role === "店方管理员") {
+      html += `<button onclick="openServiceModal('${s.id}')">编辑价格/上下架</button>`;
+    }
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function openServiceModal(id) {
+  const item = state.services.find(s => s.id === id);
+  openModal(item ? "编辑服务项目" : "新增服务项目", `
+    <div class="form-group"><label>游戏</label><input id="fGame" value="${item ? item.game : "三角洲行动"}" required></div>
+    <div class="form-group"><label>服务名称</label><input id="fName" value="${item ? item.name : ""}" required></div>
+    <div class="form-group"><label>服务类型</label><select id="fType">
+      <option ${item&&item.type==="按时陪玩"?"selected":""}>按时陪玩</option>
+      <option ${item&&item.type==="按局陪玩"?"selected":""}>按局陪玩</option>
+      <option ${item&&item.type==="目标代练"?"selected":""}>目标代练</option>
+    </select></div>
+    <div class="form-group"><label>单价（元，定制填 0）</label><input id="fPrice" type="number" step="1" min="0" value="${item ? Math.round(item.priceCents/100) : 30}" required></div>
+    <div class="form-group"><label><input id="fActive" type="checkbox" style="width:auto" ${!item||item.active?"checked":""}> 在售（下架不影响历史订单快照）</label></div>
+  `, () => {
+    const game = document.getElementById("fGame").value.trim();
+    const name = document.getElementById("fName").value.trim();
+    const type = document.getElementById("fType").value;
+    const price = Number(document.getElementById("fPrice").value);
+    const active = document.getElementById("fActive").checked;
+    if (!game || !name) return "游戏与服务名称不能为空。";
+    const unit = type === "按时陪玩" ? "小时" : (type === "按局陪玩" ? "局" : "整单");
+    if (item) {
+      item.game = game; item.name = name; item.type = type; item.unit = unit;
+      item.priceCents = Math.round(price * 100); item.active = active;
+      showToast("已更新服务目录，历史订单价格快照保持不变。");
+    } else {
+      state.services.push({ id: "S0" + (state.services.length + 1), game, name, type, unit, priceCents: Math.round(price * 100), active });
+      showToast("已新增服务项目。");
+    }
+    return null;
+  });
+}
+
+function openOrderModal(serviceId) {
+  const s = state.services.find(x => x.id === serviceId);
+  const isBoost = s.type === "目标代练";
+  openModal(isBoost ? "提交定制代练需求" : "确认服务订单", `
+    <div class="meta">服务：${s.game} · ${s.name}（${isBoost ? "整单定制报价" : centsToYuan(s.priceCents) + "/" + s.unit}）</div>
+    ${isBoost ? `
+      <div class="form-group"><label>目标与当前进度说明</label><textarea id="fGoal" rows="3" placeholder="如：黄金Ⅱ升铂金Ⅳ，需完成6项任务"></textarea></div>
+      <div class="form-group"><label>期望截止时间</label><input id="fSlot" value="2026-12-30 18:00 前"></div>
+    ` : `
+      <div class="form-group"><label>预约数量（${s.unit}）</label><input id="fQty" type="number" min="1" value="2"></div>
+      <div class="form-group"><label>服务开始时段</label><input id="fSlot" value="2026-12-28 19:00"></div>
+    `}
+  `, () => {
+    const slot = document.getElementById("fSlot").value.trim();
+    if (!slot) return "请填写服务时段或截止时间。";
+    const u = currentUser();
+    if (isBoost) {
+      const goal = document.getElementById("fGoal").value.trim();
+      if (!goal) return "定制代练请填写目标与当前进度。";
+      state.orders.unshift({
+        id: "ORD-" + (state.nextOrderNum++),
+        customerId: u.id, customerName: u.name, serviceId: s.id, serviceName: s.name,
+        game: s.game, serviceType: s.type, unit: s.unit, unitPriceCents: 0,
+        agreedQty: 1, doneQty: 0, amountCents: 0, slot: slot + "（" + goal + "）",
+        status: "待报价", staffId: null, staffName: null, assignments: [],
+        feeChange: null, tasks: [{ name: "阶段一：基础目标", done: false }, { name: "阶段二：最终达标", done: false }],
+        handovers: [], objection: null, review: null
+      });
+      showToast("已提交定制需求，订单进入“待报价”（报价确认前不占人员档期）。");
+    } else {
+      const qty = Number(document.getElementById("fQty").value);
+      if (!Number.isInteger(qty) || qty <= 0) return "数量必须为正整数。";
+      state.orders.unshift({
+        id: "ORD-" + (state.nextOrderNum++),
+        customerId: u.id, customerName: u.name, serviceId: s.id, serviceName: s.name,
+        game: s.game, serviceType: s.type, unit: s.unit, unitPriceCents: s.priceCents,
+        agreedQty: qty, doneQty: 0, amountCents: s.priceCents * qty, slot,
+        status: "待派单", staffId: null, staffName: null, assignments: [],
+        feeChange: null, tasks: [], handovers: [], objection: null, review: null
+      });
+      showToast("下单成功，已固化单价快照，等待店方派单。");
+    }
+    state.activeTab = "orders";
+    return null;
+  });
+}
+
+function renderOrderCard(o) {
+  const u = currentUser();
+  const isOwner = u.id === o.customerId;
+  const isStaff = u.id === o.staffId;
+  const isAdmin = u.role === "店方管理员";
+  let html = `<div class="card">
+    <h3>${o.id} · ${o.serviceName} <span class="status">${o.status}</span></h3>
+    <div class="meta">顾客：${o.customerName} · 游戏：${o.game} · 类型：${o.serviceType}</div>
+    <div>时段/目标：${o.slot}</div>
+    <div>确认金额：<strong>${o.status === "待报价" ? "待店方报价" : centsToYuan(o.amountCents)}</strong>
+      ${o.serviceType !== "目标代练" ? `（约定 ${o.agreedQty} ${o.unit}，已完成 ${o.doneQty} ${o.unit}）` : ""}
+    </div>
+    <div>当前接单人：${o.staffName || "未指派"}</div>`;
+
+  if (o.assignments.length) {
+    html += `<div class="meta" style="margin-top:6px">派单轮次：</div><ul class="log-list">` +
+      o.assignments.map(a => `<li>第 ${a.round} 轮：${a.staffName}（${a.status}${a.note ? " · " + a.note : ""}）</li>`).join("") +
+      `</ul>`;
+  }
+  if (o.tasks.length) {
+    const doneCnt = o.tasks.filter(t => t.done).length;
+    html += `<div class="meta">代练任务（${doneCnt}/${o.tasks.length}，仅表进度不按比例折算）：</div><ul class="log-list">` +
+      o.tasks.map(t => `<li>${t.done ? "[已完成]" : "[未完成]"} ${t.name}</li>`).join("") + `</ul>`;
+  }
+  if (o.handovers.length) {
+    html += `<div class="meta">交接记录：${o.handovers.join("；")}</div>`;
+  }
+  if (o.feeChange) {
+    const fc = o.feeChange;
+    html += `<div class="meta" style="color:#b45309">追加申请：+${fc.addQty} ${o.unit}（+${centsToYuan(fc.addCents)}），人员确认=${fc.staffOk?"是":"否"}，顾客确认=${fc.customerOk?"是":"否"}，生效=${fc.applied?"已生效":"未生效（暂不改总额）"}</div>`;
+  }
+  if (o.objection) {
+    html += `<div class="meta" style="color:#b91c1c">异议：${o.objection.reason}（状态：${o.objection.status}${o.objection.resolution ? " · 处理理由：" + o.objection.resolution : ""}）</div>`;
+  }
+  if (o.review) {
+    html += `<div class="meta" style="color:#15803d">顾客评价：${o.review.rating} 星 — ${o.review.comment}</div>`;
+  }
+
+  html += `<div class="actions">`;
+  if (isOwner) {
+    if (o.status === "待顾客确认") {
+      html += `<button class="primary" onclick="confirmQuote('${o.id}', true)">接受报价</button>`;
+      html += `<button class="danger" onclick="confirmQuote('${o.id}', false)">拒绝报价</button>`;
+    }
+    if (o.status === "待派单") {
+      html += `<button class="danger" onclick="cancelOrder('${o.id}')">取消订单</button>`;
+    }
+    if (o.status === "进行中" && o.serviceType !== "目标代练" && !o.feeChange) {
+      html += `<button onclick="openAddFeeModal('${o.id}')">申请追加时长/局数</button>`;
+    }
+    if (o.feeChange && !o.feeChange.customerOk) {
+      html += `<button class="primary" onclick="confirmAddFeeCustomer('${o.id}')">确认追加金额</button>`;
+    }
+    if (o.status === "待确认") {
+      html += `<button class="primary" onclick="confirmDone('${o.id}')">确认完成</button>`;
+      html += `<button class="danger" onclick="openObjectionModal('${o.id}')">提出异议</button>`;
+    }
+    if (o.status === "已完成" && !o.review) {
+      html += `<button class="primary" onclick="openReviewModal('${o.id}')">评价订单（限一次）</button>`;
+    }
+  } else if (u.role === "顾客") {
+    html += `<button onclick="showToast('越权拦截：顾客乙不能操作或确认顾客甲的订单。', true)">越权操作测试</button>`;
+  }
+
+  if (isStaff) {
+    if (o.status === "待接单") {
+      html += `<button class="primary" onclick="answerAssign('${o.id}', true)">接受指派</button>`;
+      html += `<button class="danger" onclick="answerAssign('${o.id}', false)">拒绝指派</button>`;
+    }
+    if (o.status === "进行中") {
+      if (o.serviceType === "目标代练") {
+        html += `<button onclick="toggleTask('${o.id}')">更新任务项进度</button>`;
+      } else {
+        html += `<button onclick="addDoneQty('${o.id}')">登记已完成 +1${o.unit}</button>`;
+      }
+      if (o.feeChange && !o.feeChange.staffOk) {
+        html += `<button class="primary" onclick="confirmAddFeeStaff('${o.id}')">确认可追加并核档期</button>`;
+      }
+      html += `<button class="primary" onclick="submitResult('${o.id}')">提交服务结果</button>`;
+    }
+  }
+
+  if (isAdmin) {
+    if (o.status === "待报价") {
+      html += `<button class="primary" onclick="openQuoteModal('${o.id}')">提交定制报价</button>`;
+    }
+    if (o.status === "待派单") {
+      html += `<button class="primary" onclick="openAssignModal('${o.id}')">指派/改派人员</button>`;
+    }
+    if (o.status === "进行中" && o.serviceType === "目标代练") {
+      html += `<button onclick="openHandoverModal('${o.id}')">代练换人交接</button>`;
+    }
+    if (o.status === "异议处理中") {
+      html += `<button class="primary" onclick="openResolveModal('${o.id}')">处理异议</button>`;
+    }
+  }
+  html += `</div></div>`;
+  return html;
+}
+
+function renderOrdersPage(mode) {
+  const u = currentUser();
+  let list = state.orders;
+  if (mode === "orders") {
+    list = state.orders.filter(o => o.customerId === u.id || u.id === "customer_b");
+  } else if (mode === "staff") {
+    list = state.orders.filter(o => o.staffId === u.id);
+  }
+  const statuses = ["全部", "待报价", "待顾客确认", "待派单", "待接单", "进行中", "待确认", "异议处理中", "已完成", "已取消"];
+  const filtered = list.filter(o => state.statusFilter === "全部" || o.status === state.statusFilter);
+  return `<div class="filter-row">
+    <label>状态筛选：<select onchange="state.statusFilter=this.value;render()">${statuses.map(s => `<option ${state.statusFilter===s?"selected":""}>${s}</option>`).join("")}</select></label>
+    <span class="meta">共 ${filtered.length} 笔订单</span>
+  </div><div class="grid">${filtered.length ? filtered.map(renderOrderCard).join("") : '<div class="card">当前暂无符合条件的订单。</div>'}</div>`;
+}
+
+function openQuoteModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  openModal("提交定制整单报价", `
+    <div class="form-group"><label>整单报价（元）</label><input id="fQuote" type="number" min="1" value="80" required></div>
+  `, () => {
+    const val = Number(document.getElementById("fQuote").value);
+    if (!val || val <= 0) return "报价必须大于 0。";
+    o.unitPriceCents = Math.round(val * 100);
+    o.amountCents = o.unitPriceCents;
+    o.status = "待顾客确认";
+    showToast("已提交报价，等待顾客确认后方进入待派单。");
+    return null;
+  });
+}
+
+function confirmQuote(orderId, accept) {
+  const o = state.orders.find(x => x.id === orderId);
+  o.status = accept ? "待派单" : "已取消";
+  showToast(accept ? "已接受报价，订单进入待派单。" : "已拒绝报价，订单已取消。");
+  render();
+}
+
+function cancelOrder(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  if (o.status !== "待派单") { showToast("仅待派单状态可直接取消。", true); return; }
+  o.status = "已取消";
+  showToast("订单已取消。");
+  render();
+}
+
+function openAssignModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  const candidates = [USERS.staff_lin, USERS.staff_zhou];
+  openModal("指派接单人员（" + o.id + "）", `
+    <div class="form-group"><label>选择接单人员</label><select id="fStaff">
+      ${candidates.map(st => `<option value="${st.id}">${st.name}（可接：${st.games.join("/")}）</option>`).join("")}
+    </select></div>
+  `, () => {
+    const sid = document.getElementById("fStaff").value;
+    const st = USERS[sid];
+    if (!st.games.includes(o.game)) return `${st.name} 可接游戏范围不包含“${o.game}”。`;
+    const conflict = state.orders.find(x => x.id !== o.id && x.staffId === sid && x.slot === o.slot && ["待接单","进行中","待确认"].includes(x.status));
+    if (conflict) return `档期冲突：${st.name} 在 ${o.slot} 已有进行中/待接订单（${conflict.id}）。`;
+    o.staffId = sid; o.staffName = st.name; o.status = "待接单";
+    o.assignments.push({ round: o.assignments.length + 1, staffId: sid, staffName: st.name, status: "待答复", note: "" });
+    showToast(`已指派 ${st.name}（第 ${o.assignments.length} 轮），等待接单。`);
+    return null;
+  });
+}
+
+function answerAssign(orderId, accept) {
+  const o = state.orders.find(x => x.id === orderId);
+  const last = o.assignments[o.assignments.length - 1];
+  if (accept) {
+    last.status = "已接受";
+    o.status = "进行中";
+    showToast("已接受指派，订单进入进行中。");
+  } else {
+    last.status = "已拒绝";
+    last.note = "档期调整";
+    o.staffId = null; o.staffName = null;
+    o.status = "待派单";
+    showToast("已拒绝指派，订单退回待派单并释放原时段（编号与轮次保留）。");
+  }
+  render();
+}
+
+function addDoneQty(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  if (o.doneQty < o.agreedQty) o.doneQty += 1;
+  showToast("已登记有效进度（已完成 " + o.doneQty + "/" + o.agreedQty + o.unit + "）。");
+  render();
+}
+
+function toggleTask(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  const next = o.tasks.find(t => !t.done);
+  if (next) { next.done = true; showToast("已更新代练任务项进度（整单报价保持不变）。"); }
+  else showToast("全部任务项已标记完成，可提交结果。");
+  render();
+}
+
+function openHandoverModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  const target = o.staffId === "staff_lin" ? USERS.staff_zhou : USERS.staff_lin;
+  openModal("代练换人交接", `
+    <div class="meta">当前接单人：${o.staffName} → 交接给：${target.name}（已完成任务项保留）</div>
+    <div class="form-group"><label>交接说明</label><input id="fHo" value="已完成部分保留，请继续剩余任务" required></div>
+  `, () => {
+    const note = document.getElementById("fHo").value.trim();
+    if (!note) return "请填写交接说明。";
+    o.handovers.push(`${o.staffName}→${target.name}：${note}`);
+    o.staffId = target.id; o.staffName = target.name;
+    o.assignments.push({ round: o.assignments.length + 1, staffId: target.id, staffName: target.name, status: "已接受", note: "交接接替" });
+    showToast("已完成换人交接，已完成任务项与原整单报价均保持不变。");
+    return null;
+  });
+}
+
+function openAddFeeModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  openModal("申请追加时长/局数", `
+    <div class="meta">单价：${centsToYuan(o.unitPriceCents)} / ${o.unit}</div>
+    <div class="form-group"><label>追加数量（${o.unit}）</label><input id="fAdd" type="number" min="1" value="1" required></div>
+  `, () => {
+    const addQty = Number(document.getElementById("fAdd").value);
+    if (!Number.isInteger(addQty) || addQty <= 0) return "追加数量必须为正整数。";
+    o.feeChange = { addQty, addCents: addQty * o.unitPriceCents, staffOk: false, customerOk: true, applied: false };
+    showToast("已提交追加请求（需接单人员确认可接及档期无冲突后才更新总额）。");
+    return null;
+  });
+}
+
+function confirmAddFeeStaff(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  o.feeChange.staffOk = true;
+  if (o.feeChange.staffOk && o.feeChange.customerOk && !o.feeChange.applied) {
+    o.agreedQty += o.feeChange.addQty;
+    o.amountCents += o.feeChange.addCents;
+    o.feeChange.applied = true;
+  }
+  showToast("双方确认且档期允许，追加已生效，总额已更新（已完成数量不变）。");
+  render();
+}
+
+function confirmAddFeeCustomer(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  o.feeChange.customerOk = true;
+  if (o.feeChange.staffOk && o.feeChange.customerOk && !o.feeChange.applied) {
+    o.agreedQty += o.feeChange.addQty;
+    o.amountCents += o.feeChange.addCents;
+    o.feeChange.applied = true;
+  }
+  showToast("顾客已确认追加金额。");
+  render();
+}
+
+function submitResult(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  o.status = "待确认";
+  showToast("已提交服务结果，订单进入“待确认”（需顾客确认才可完成）。");
+  render();
+}
+
+function confirmDone(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  o.status = "已完成";
+  showToast("顾客已确认完成，现可提交一次评价。");
+  render();
+}
+
+function openObjectionModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  openModal("提出异议", `
+    <div class="form-group"><label>差异说明</label><textarea id="fObj" rows="3" placeholder="请说明实际服务与原约定的差异"></textarea></div>
+  `, () => {
+    const reason = document.getElementById("fObj").value.trim();
+    if (!reason) return "请填写异议说明。";
+    o.status = "异议处理中";
+    o.objection = { reason, status: "待核实", resolution: "" };
+    showToast("已提交异议，订单进入“异议处理中”，交由店方核实。");
+    return null;
+  });
+}
+
+function openResolveModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  openModal("店方处理异议", `
+    <div class="form-group"><label>处理结论</label><select id="fResType">
+      <option value="rework">需要补做（退回进行中）</option>
+      <option value="finish">无需补做（核实完成）</option>
+    </select></div>
+    <div class="form-group"><label>处理理由（必填）</label><textarea id="fResNote" rows="3"></textarea></div>
+  `, () => {
+    const t = document.getElementById("fResType").value;
+    const note = document.getElementById("fResNote").value.trim();
+    if (!note) return "处理理由不能为空。";
+    o.objection.resolution = note;
+    if (t === "rework") {
+      o.objection.status = "待补做";
+      o.status = "进行中";
+      showToast("已退回进行中等待补做。");
+    } else {
+      o.objection.status = "已解决";
+      o.status = "已完成";
+      showToast("已记录处理理由并完成订单。");
+    }
+    return null;
+  });
+}
+
+function openReviewModal(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  openModal("订单评价（限一次）", `
+    <div class="form-group"><label>评分（1-5）</label><select id="fRate"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div>
+    <div class="form-group"><label>评价内容</label><textarea id="fComment" rows="3"></textarea></div>
+  `, () => {
+    const rating = Number(document.getElementById("fRate").value);
+    const comment = document.getElementById("fComment").value.trim();
+    if (!comment) return "请填写评价内容。";
+    o.review = { rating, comment };
+    showToast("评价提交成功（已完成订单仅限评价一次）。");
+    return null;
+  });
+}
+
+function render() {
+  const u = currentUser();
+  document.getElementById("currentUserLabel").textContent = `当前身份：${u.role}（${u.name}）`;
+  renderTabs();
+  const main = document.getElementById("mainView");
+  if (state.activeTab === "catalog") main.innerHTML = renderCatalog();
+  else main.innerHTML = renderOrdersPage(state.activeTab);
+}
+
+render();
+</script>
+</body>
+</html>

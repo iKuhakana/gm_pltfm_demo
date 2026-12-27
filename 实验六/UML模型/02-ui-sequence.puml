@@ -1,0 +1,64 @@
+@startuml
+title 图6-2 电竞服务订单管理系统——界面跳转顺序图
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 13
+
+actor "操作者\n(顾客/接单人员/店方)" as User
+participant "登录与身份页" as LoginPage
+participant "服务目录与下单页" as CatalogPage
+participant "订单详情页" as DetailPage
+participant "接单/管理工作台" as Workbench
+participant "操作对话框" as Dialog
+participant "界面控制器/接口" as Ctrl
+
+== 1. 登录与目录浏览（M01 / M02） ==
+User -> LoginPage : 输入账号登录（或演示切换身份）
+LoginPage -> Ctrl : postAction("login") / getState()
+Ctrl --> LoginPage : 返回用户身份与可见数据
+LoginPage -> CatalogPage : 顾客进入服务目录页（管理/接单进工作台）
+
+== 2. 固定下单 / 定制报价与派单（M02 / M03） ==
+User -> CatalogPage : 筛选游戏与服务类型，点击下单或定制询价
+CatalogPage -> Dialog : 打开下单/询价表单（带入服务单价或目标）
+User -> Dialog : 填写时段/目标并确认
+Dialog -> Ctrl : 提交订单（校验失败则弹窗内提示并保留输入）
+Ctrl --> DetailPage : 刷新订单详情（待报价或待派单，锁定金额）
+
+User -> Workbench : 店方打开管理工作台选择待派单
+Workbench -> Dialog : 选择可接范围与时段空闲的接单人员
+Dialog -> Ctrl : 提交派单（冲突则停留在对话框并提示）
+Ctrl --> DetailPage : 状态更新为待接单，展示第 1 轮派单记录
+
+== 3. 接单、拒单改派与服务进度/追加（M03 / M04） ==
+User -> Workbench : 接单人员拒单（或接受指派）
+Workbench -> Ctrl : postAction("reject" / "accept")
+Ctrl --> DetailPage : 拒单退回待派单并保留第 1 轮；改派接单后进入进行中
+
+alt 陪玩追加（双方确认 + 档期核对）
+  User -> DetailPage : 顾客点击“申请追加”并填写加时/加局
+  DetailPage -> Dialog : 展示新增金额并提交申请
+  Dialog -> Ctrl : 保存未生效追加请求
+  User -> Workbench : 接单人员确认可接且档期无冲突
+  User -> DetailPage : 顾客确认新金额后订单更新总额
+else 代练任务与换人交接
+  User -> Workbench : 接单人员更新任务项完成状态
+  Workbench -> Ctrl : 换人时保存交接记录并保留已完成项
+end
+
+== 4. 提交结果、确认完成或异议处理（M05） ==
+User -> Workbench : 接单人员点击“提交服务结果”
+Workbench -> Ctrl : 状态变为待确认（非已完成）
+DetailPage --> User : 顾客查看原约定、变更记录与提交结果
+
+alt 顾客认可结果
+  User -> DetailPage : 点击“确认完成”
+  DetailPage -> Dialog : 打开评价框（仅完成后可评价一次）
+  Dialog -> Ctrl : 提交评分与评价，移除重复评价入口
+else 顾客提出异议
+  User -> DetailPage : 点击“提出异议”并打开异议框
+  Dialog -> Ctrl : 提交差异说明，状态变为异议处理中
+  User -> Workbench : 店方核实并填写处理理由（退回补做或核实完成）
+  Workbench -> Ctrl : 若退回补做则回到进行中，否则更新为已完成
+end
+@enduml

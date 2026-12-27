@@ -1,0 +1,88 @@
+@startuml
+title 电竞服务订单管理系统——浏览服务、报价与下单派单时序图
+autonumber
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam sequenceMessageAlign center
+skinparam sequenceArrowThickness 1.1
+skinparam ParticipantPadding 10
+skinparam BoxPadding 12
+
+actor "顾客" as Customer
+boundary "下单页面" as OrderPage
+control "报价控制" as QuoteControl
+control "订单控制" as OrderControl
+database "服务与订单库" as DB
+boundary "店方工作台" as AdminPage
+actor "店方管理员" as Admin
+control "派单控制" as DispatchControl
+boundary "接单工作页" as StaffPage
+actor "接单人员" as Staff
+
+Customer -> OrderPage : 选择游戏和服务类型
+OrderPage -> QuoteControl : 查询在售服务与计价方式
+QuoteControl -> DB : 查询服务项目
+DB --> QuoteControl : 返回项目、单位与单价
+QuoteControl --> OrderPage : 显示服务与价格明细
+
+alt 固定价格服务
+    Customer -> OrderPage : 填写数量、时段并确认金额
+    OrderPage -> OrderControl : 提交下单请求
+    OrderControl -> DB : 保存待派单订单
+    DB --> OrderControl : 返回订单编号
+    OrderControl --> OrderPage : 显示已下单
+else 定制代练
+    Customer -> OrderPage : 填写目标、期限和当前进度
+    OrderPage -> OrderControl : 提交定制需求
+    OrderControl -> DB : 保存待报价订单
+    OrderControl --> OrderPage : 显示待报价状态
+    Admin -> AdminPage : 查看待报价需求
+    AdminPage -> QuoteControl : 请求需求详情
+    QuoteControl -> DB : 查询目标与期限
+    DB --> QuoteControl : 返回需求内容
+    QuoteControl --> AdminPage : 展示需求
+    Admin -> AdminPage : 填写整单报价并提交
+    AdminPage -> QuoteControl : 保存报价
+    QuoteControl -> DB : 保存报价并置为待顾客确认
+    QuoteControl -> OrderPage : 显示报价及明细
+    alt 顾客接受报价
+        Customer -> OrderPage : 接受报价并确认下单
+        OrderPage -> OrderControl : 确认报价
+        OrderControl -> DB : 置为待派单
+        OrderControl --> OrderPage : 显示待派单
+    else 顾客拒绝报价
+        Customer -> OrderPage : 拒绝报价
+        OrderPage -> OrderControl : 取消本单
+        OrderControl -> DB : 置为已取消
+        OrderControl --> OrderPage : 显示已取消
+    end
+end
+
+Admin -> AdminPage : 打开待派单列表
+AdminPage -> DispatchControl : 请求可派人员
+DispatchControl -> DB : 查询可接范围与时段占用
+DB --> DispatchControl : 返回候选人员
+DispatchControl --> AdminPage : 显示候选人员
+Admin -> AdminPage : 选择人员并指派
+AdminPage -> DispatchControl : 创建指派轮次
+DispatchControl -> DB : 保存待答复指派
+DispatchControl -> StaffPage : 显示待答复指派
+
+loop 当前指派未接受
+    Staff -> StaffPage : 查看要求并拒绝指派
+    StaffPage -> DispatchControl : 提交拒绝答复
+    DispatchControl -> DB : 保存拒绝记录
+    DispatchControl --> AdminPage : 订单回到待派单
+    Admin -> AdminPage : 重新选择人员
+    AdminPage -> DispatchControl : 创建下一轮指派
+    DispatchControl -> DB : 保存新轮次
+    DispatchControl -> StaffPage : 显示新的待答复指派
+end
+
+Staff -> StaffPage : 接受当前指派
+StaffPage -> DispatchControl : 提交接受答复
+DispatchControl -> DB : 保存接受并置订单为进行中
+DispatchControl --> StaffPage : 显示进行中订单
+DispatchControl --> AdminPage : 更新订单负责人
+@enduml

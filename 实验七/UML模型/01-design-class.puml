@@ -1,0 +1,156 @@
+@startuml
+title 图7-1 电竞服务订单管理系统——详细设计类图
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 12
+skinparam nodesep 16
+skinparam ranksep 20
+
+package "应用与边界层" {
+  class "WebBoundary" as WebBoundary {
+    - serverHost: String = "127.0.0.1"
+    - serverPort: Integer = 8765
+    + handleRequest(req): JsonResp
+    + getSessionUser(cookie): User
+    + formatError(code, msg): JsonResp
+  }
+
+  class "UseCaseCoord" as UseCaseCoord {
+    - store: SQLiteStore
+    + login(account, pwd): UserDTO
+    + createFixedOrder(uid, itemId, qty, startSlot): OrderDTO
+    + submitCustomReq(uid, itemId, target, deadline, note): OrderDTO
+    + submitQuote(uid, orderId, amountCent): OrderDTO
+    + confirmQuote(uid, orderId, accept): OrderDTO
+    + dispatchOrder(uid, orderId, staffId): OrderDTO
+    + respondDispatch(uid, orderId, accept, reason): OrderDTO
+    + applyFeeChange(uid, orderId, addQty): FeeChangeDTO
+    + confirmFeeChange(uid, changeId): OrderDTO
+    + handoverBoost(uid, orderId, newStaffId, note): OrderDTO
+    + submitResult(uid, orderId, note): OrderDTO
+    + confirmComplete(uid, orderId): OrderDTO
+    + raiseObjection(uid, orderId, detail): ObjectionDTO
+    + resolveObjection(uid, objId, rework, reason): OrderDTO
+    + submitReview(uid, orderId, score, comment): ReviewDTO
+  }
+}
+
+package "领域服务与校验层（M01—M05）" {
+  class "AccountService (M01)" as AccountService {
+    + authenticate(account, pwdHash): User
+    + requireRole(user, roles): void
+    + checkStaffScopeAndSlot(staffId, gameName, serviceType, slotKey): Boolean
+    + releaseSlot(staffId, slotKey): void
+  }
+
+  class "CatalogService (M02)" as CatalogService {
+    + listOnSaleServices(game, serviceType): List<ServiceItem>
+    + saveServiceItem(data): ServiceItem
+    + getPriceSnapshot(itemId): PriceSnapshot
+    + calcFixedAmountCent(unitPriceCent, qty): Integer
+  }
+
+  class "OrderService (M03)" as OrderService {
+    + generateOrderNo(): String
+    + buildFixedOrder(customerId, snap, qty, slotKey): Order
+    + buildCustomOrder(customerId, snap, target, deadline): Order
+    + applyQuote(order, amountCent): void
+    + assignToStaff(order, staffId, slotKey): Assignment
+    + replyAssignment(order, staffId, accept, reason): void
+    + cancelOrder(order, actor, reason): void
+  }
+
+  class "FulfillmentService (M04)" as FulfillmentService {
+    + recordPlayProgress(order, staffId, deltaQty, note): ProgressRecord
+    + requestFeeChange(order, addQty): FeeChange
+    + approveFeeChange(order, change, actorRole, slotOk): Boolean
+    + toggleTaskItem(order, taskId, staffId, done): TaskItem
+    + executeHandover(order, fromStaffId, toStaffId, note): HandoverRecord
+    + submitForConfirm(order, staffId, summary): void
+  }
+
+  class "AftersaleService (M05)" as AftersaleService {
+    + customerConfirm(order, customerId): void
+    + createObjection(order, customerId, detail): Objection
+    + resolveObjection(order, obj, adminId, rework, reason): ResolutionRecord
+    + createReview(order, customerId, score, content): Review
+  }
+}
+
+package "持久化与核心实体映射" {
+  class "SQLiteStore" as SQLiteStore {
+    - dbPath: String
+    + beginTx(): Connection
+    + commit(conn): void
+    + rollback(conn): void
+    + queryOne(sql, params): Row
+    + queryAll(sql, params): List<Row>
+    + execute(sql, params): Integer
+  }
+
+  class "OrderEntity (orders)" as OrderEntity {
+    + orderId: String
+    + orderType: String
+    + status: String
+    + unitPriceCent: Integer
+    + confirmedAmountCent: Integer
+    + agreedQty: Integer
+    + completedQty: Integer
+    + slotKey: String
+  }
+
+  class "AssignmentEntity (assignments)" as AssignmentEntity {
+    + assignmentId: Integer
+    + orderId: String
+    + roundNo: Integer
+    + staffId: Integer
+    + status: String
+    + replyNote: String
+  }
+
+  class "FeeChangeEntity (fee_changes)" as FeeChangeEntity {
+    + changeId: Integer
+    + orderId: String
+    + addQty: Integer
+    + addAmountCent: Integer
+    + staffConfirmedAt: String
+    + customerConfirmedAt: String
+    + isEffective: Integer
+  }
+
+  class "ObjectionEntity (objections)" as ObjectionEntity {
+    + objectionId: Integer
+    + orderId: String
+    + status: String
+    + detail: String
+    + reason: String
+  }
+}
+
+WebBoundary --> UseCaseCoord : 鉴权后路由分发
+UseCaseCoord --> SQLiteStore : 显式本地事务管理
+UseCaseCoord --> AccountService
+UseCaseCoord --> CatalogService
+UseCaseCoord --> OrderService
+UseCaseCoord --> FulfillmentService
+UseCaseCoord --> AftersaleService
+
+OrderService ..> AccountService : 核验范围与档期
+OrderService ..> CatalogService : 读取单价快照
+FulfillmentService ..> AccountService : 核对追加时段
+FulfillmentService ..> OrderService : 校验当前指派与状态
+AftersaleService ..> OrderService : 校验待确认/已完成
+
+SQLiteStore ..> OrderEntity : CRUD
+SQLiteStore ..> AssignmentEntity : CRUD
+SQLiteStore ..> FeeChangeEntity : CRUD
+SQLiteStore ..> ObjectionEntity : CRUD
+
+note bottom of UseCaseCoord
+  所有写操作均由 UseCaseCoord 开启单事务，
+  先完成领域规则与权限校验，再经 SQLiteStore 原子提交；
+  任意约束异常触发 rollback() 并返回中文错误。
+end note
+@enduml

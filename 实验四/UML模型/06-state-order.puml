@@ -1,0 +1,55 @@
+@startuml
+title 电竞服务订单管理系统——订单生命周期状态图
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam nodesep 24
+skinparam ranksep 26
+
+state "待报价" as Quoting
+state "待顾客确认" as PendingCustomerConfirm
+state "待派单" as PendingDispatch
+state "待接单" as PendingAcceptance
+state "进行中" as InProgress
+state "待确认" as PendingCompletion
+state "异议处理中" as Disputing
+state "已完成" as Completed
+state "已取消" as Cancelled
+
+[*] --> Quoting : 提交目标代练需求
+[*] --> PendingDispatch : 固定价服务确认下单
+Quoting --> PendingCustomerConfirm : 店方提交整单报价
+PendingCustomerConfirm --> PendingDispatch : 顾客接受报价
+PendingCustomerConfirm --> Cancelled : 顾客拒绝报价
+PendingDispatch --> PendingAcceptance : 店方指派接单人员
+PendingAcceptance --> PendingDispatch : 接单人员拒绝或店方撤回
+PendingAcceptance --> InProgress : 接单人员接受
+PendingDispatch --> Cancelled : 顾客取消
+PendingAcceptance --> Cancelled : 顾客取消
+InProgress --> InProgress : 登记服务量或确认追加费用
+InProgress --> PendingDispatch : 记录交接并改派
+InProgress --> PendingCompletion : 接单人员提交结果
+InProgress --> Cancelled : 店方同意取消并记录
+PendingCompletion --> Completed : 顾客确认完成
+PendingCompletion --> Disputing : 顾客提出异议
+Disputing --> InProgress : 安排补做
+Disputing --> Completed : 核实后无需补做并记录理由
+Completed --> [*]
+Cancelled --> [*]
+
+note right of PendingCompletion
+  顾客未回应时保持待确认，
+  不自动视为认可。
+end note
+
+note right of Disputing
+  异议处理期间订单不重复派新单；
+  补做完成需重新提交并等待顾客确认。
+end note
+
+note bottom of Cancelled
+  已完成订单不能取消；
+  已有进度或已确认费用按处理记录留存。
+end note
+@enduml

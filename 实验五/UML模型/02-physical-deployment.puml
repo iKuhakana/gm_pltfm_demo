@@ -1,0 +1,56 @@
+@startuml
+title 图5-2 电竞服务订单管理系统——物理部署模型图
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 13
+skinparam nodesep 24
+skinparam ranksep 26
+
+node "本地单机运行环境（Windows 10/11 桌面主机）" as Host {
+
+  node "客户端运行环境（浏览器）" as ClientNode {
+    artifact "桌面浏览器\n(Chrome / Edge)" as Browser
+    component "静态前端资源\n(HTML5 / CSS3 / 原生 JS)" as StaticAssets
+    Browser *-- StaticAssets : 加载与渲染
+  }
+
+  node "应用服务进程（Python 3.14.3 单进程）" as AppNode {
+    artifact "WSGI Web 服务入口\n(server.py + wsgiref.simple_server)" as ServerApp
+    artifact "领域规则与业务组件\n(domain.py：M01—M05)" as DomainApp
+    component "标准库数据驱动\n(sqlite3 适配器)" as SqliteDriver
+    ServerApp --> DomainApp : 进程内调用
+    ServerApp --> SqliteDriver : 事务控制与 SQL 执行
+  }
+
+  node "本地持久化存储" as DataNode {
+    database "业务数据库文件\n(shop.sqlite3 / SQLite 3.50.4)" as DBFile
+    artifact "建表与约束脚本\n(schema.sql)" as SchemaSql
+    SchemaSql ..> DBFile : 首次初始化表结构与索引
+  }
+}
+
+cloud "系统外独立工具（不部署接口）" as ExternalCloud {
+  node "游戏客户端与语音工具" as GameNode
+}
+
+Browser --> ServerApp : HTTP / JSON\n(http://127.0.0.1:8765)
+SqliteDriver --> DBFile : 本地文件读写\n(外键约束 + 本地 ACID 事务)
+ClientNode ..> GameNode : 人工线外沟通与对局
+
+note right of AppNode
+  部署特点：
+  1. 仅监听本机回环地址 127.0.0.1，
+     无需外部数据库进程或公网依赖；
+  2. 会话状态驻留应用进程内存，
+     重启后清空会话但保留数据库订单。
+end note
+
+note bottom of DataNode
+  测试与运行隔离：
+  自动化测试使用独立临时库，
+  避免污染本地业务数据文件。
+end note
+@enduml

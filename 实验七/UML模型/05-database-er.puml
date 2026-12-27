@@ -1,0 +1,148 @@
+@startuml
+title 图7-5 电竞服务订单管理系统——数据库概念与表结构 ER 图（SQLite）
+left to right direction
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 12
+skinparam nodesep 16
+skinparam ranksep 24
+
+entity "users (用户表)" as users {
+  * user_id : INTEGER <<PK>>
+  --
+  * account : TEXT <<UQ>>
+  * display_name : TEXT
+  * password_hash : TEXT
+  * role : TEXT
+  * created_at : TEXT
+}
+
+entity "staff_profiles (人员档案表)" as staff_profiles {
+  * profile_id : INTEGER <<PK>>
+  --
+  * user_id : INTEGER <<FK, UQ>>
+  * bio : TEXT
+  * active_status : TEXT
+}
+
+entity "accept_scopes (可接范围与档期)" as accept_scopes {
+  * scope_id : INTEGER <<PK>>
+  --
+  * staff_id : INTEGER <<FK>>
+  * game_name : TEXT
+  * service_type : TEXT
+  * available_slots : TEXT
+}
+
+entity "services (服务目录表)" as services {
+  * service_id : INTEGER <<PK>>
+  --
+  * game_name : TEXT
+  * service_name : TEXT
+  * service_type : TEXT
+  * billing_unit : TEXT
+  * unit_price_cent : INTEGER
+  * is_on_sale : INTEGER
+}
+
+entity "orders (订单主表)" as orders {
+  * order_id : TEXT <<PK>>
+  --
+  * customer_id : INTEGER <<FK>>
+  * service_id : INTEGER <<FK>>
+  * order_type : TEXT
+  * status : TEXT
+  * service_name_snap : TEXT
+  * unit_price_cent_snap : INTEGER
+  * confirmed_amount_cent : INTEGER
+  * agreed_qty : INTEGER
+  * completed_qty : INTEGER
+  * slot_key : TEXT
+  * target_desc : TEXT
+  * deadline_at : TEXT
+  * created_at : TEXT
+}
+
+entity "assignments (派单轮次表)" as assignments {
+  * assignment_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK>>
+  * staff_id : INTEGER <<FK>>
+  * round_no : INTEGER
+  * status : TEXT
+  * slot_key : TEXT
+  * reply_note : TEXT
+  * replied_at : TEXT
+}
+
+entity "fee_changes (陪玩追加表)" as fee_changes {
+  * change_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK>>
+  * add_qty : INTEGER
+  * add_amount_cent : INTEGER
+  * staff_confirmed_at : TEXT
+  * customer_confirmed_at : TEXT
+  * is_effective : INTEGER
+}
+
+entity "task_items (代练任务项表)" as task_items {
+  * task_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK>>
+  * title : TEXT
+  * is_done : INTEGER
+  * done_at : TEXT
+}
+
+entity "handovers (换人交接表)" as handovers {
+  * handover_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK>>
+  * from_staff_id : INTEGER <<FK>>
+  * to_staff_id : INTEGER
+  * note : TEXT
+  * created_at : TEXT
+}
+
+entity "objections (异议记录表)" as objections {
+  * objection_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK>>
+  * status : TEXT
+  * detail : TEXT
+  * reason : TEXT
+  * admin_id : INTEGER <<FK>>
+  * created_at : TEXT
+}
+
+entity "reviews (评价表)" as reviews {
+  * review_id : INTEGER <<PK>>
+  --
+  * order_id : TEXT <<FK, UQ>>
+  * customer_id : INTEGER <<FK>>
+  * score : INTEGER
+  * content : TEXT
+  * created_at : TEXT
+}
+
+users ||--o| staff_profiles : "1:0..1"
+staff_profiles ||--|{ accept_scopes : "1:1..*"
+users ||--o{ orders : "下单 1:0..*"
+services ||--o{ orders : "快照 1:0..*"
+orders ||--o{ assignments : "轮次 1:0..*"
+staff_profiles ||--o{ assignments : "被指派 1:0..*"
+orders ||--o{ fee_changes : "追加 1:0..*"
+orders ||--o{ task_items : "拆解 1:0..*"
+orders ||--o{ handovers : "交接 1:0..*"
+orders ||--o{ objections : "售后 1:0..*"
+orders ||--o| reviews : "单次评价 1:0..1"
+
+note bottom of orders
+  1. 金额字段统一使用整数“分”（*_cent）；
+  2. reviews(order_id) 加 UNIQUE 约束实现单次评价硬保护；
+  3. assignments(order_id, round_no) 加联合唯一约束防重轮；
+  4. 档期互斥通过同事务查询未结束订单/指派的 slot_key 实现。
+end note
+@enduml

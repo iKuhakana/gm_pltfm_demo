@@ -1,0 +1,44 @@
+@startuml
+title 电竞服务订单管理系统——异议处理状态图
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam nodesep 24
+skinparam ranksep 26
+
+state "待核实" as PendingReview
+state "核实中" as Reviewing
+state "待补做" as PendingRework
+state "已解决" as Resolved
+state "已驳回" as Rejected
+state "已撤回" as Withdrawn
+
+[*] --> PendingReview : 顾客提交差异说明
+PendingReview --> Reviewing : 店方受理异议
+PendingReview --> Withdrawn : 顾客在受理前撤回
+Reviewing --> PendingRework : 认定需要补做或补充服务
+Reviewing --> Resolved : 核实说明后无需补做
+Reviewing --> Rejected : 异议不成立并记录理由
+Reviewing --> Withdrawn : 顾客在结论前撤回
+PendingRework --> Resolved : 补做完成并经顾客确认
+Resolved --> [*]
+Rejected --> [*]
+Withdrawn --> [*]
+
+note right of PendingRework
+  补做期间订单回到进行中；
+  补做完成后重新进入待确认。
+end note
+
+note right of Rejected
+  驳回异议只表示无需补做或调整，
+  订单仍按核实结果完成；
+  处理理由和经办人必须留存。
+end note
+
+note bottom of Resolved
+  已解决表示双方对补做结果达成确认，
+  异议记录及处理过程保留备查。
+end note
+@enduml
